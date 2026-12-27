@@ -13,7 +13,9 @@ function say(text, isError = false) {
 
 // 2.jpg comes before 10.jpg.
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-const sorted = (entries) => entries.sort((a, b) => byName.compare(a.name, b.name))
+// The ending counts last, so that "a - edited.jpg" comes after "a.jpg".
+const stem = (name) => name.replace(/\.[^.]*$/, '')
+const sorted = (entries) => entries.sort((a, b) => byName.compare(stem(a.name), stem(b.name)) || byName.compare(a.name, b.name))
 
 let asked = 0
 async function openFolder(folder) {
@@ -21,6 +23,17 @@ async function openFolder(folder) {
   const { value, error } = await window.api.open(folder)
   if (mine !== asked) return // Another folder was opened meanwhile.
   if (error) return say(error, true)
+  showFolder(value)
+  $('home').scrollTop = 0
+}
+
+// Reads the same folder again, after a picture was added to it.
+async function refresh() {
+  const { value } = await window.api.open(here.path)
+  if (value) showFolder(value)
+}
+
+function showFolder(value) {
   sorted(value.folders)
   sorted(value.pictures)
   here = value
@@ -30,7 +43,6 @@ async function openFolder(folder) {
     ...value.folders.map((f) => tile(f, folderPicture(), () => openFolder(f.path))),
     ...value.pictures.map((p, i) => tile(p, preview(p), () => showPicture(i)))
   )
-  $('home').scrollTop = 0
   say(value.pictures.length ? '' : 'There are no pictures in this folder.')
 }
 

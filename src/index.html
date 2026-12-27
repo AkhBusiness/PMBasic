@@ -25,10 +25,44 @@
   <div class="row">
     <button id="backBtn" type="button" data-t>Back</button>
     <h2 id="name" dir="auto"></h2>
+    <span id="note" class="muted" role="status"></span>
     <button id="sizeBtn" type="button"></button>
   </div>
+  <div id="tools" class="bar">
+    <button id="leftBtn" type="button" data-t>Rotate left</button>
+    <button id="rightBtn" type="button" data-t>Rotate right</button>
+    <button id="angleBtn" type="button" data-t>Any angle</button>
+    <button id="sidewaysBtn" type="button" data-t>Flip sideways</button>
+    <button id="upsideBtn" type="button" data-t>Flip upside down</button>
+    <button id="cropBtn" type="button" data-t>Crop</button>
+    <button id="resizeBtn" type="button" data-t>Resize</button>
+    <button id="copyBtn" type="button" data-t>Copy</button>
+    <button id="pasteBtn" type="button" data-t>Paste</button>
+    <button id="undoBtn" type="button" data-t>Undo</button>
+    <button id="redoBtn" type="button" data-t>Redo</button>
+    <button id="saveBtn" type="button" class="primary" data-t>Save a copy</button>
+  </div>
+  <div id="mode" class="bar" hidden>
+    <span data-mode="crop" data-t>Drag over the part to keep.</span>
+    <span data-mode="paste" data-t>Drag the picture to its place, or a corner to change its size.</span>
+    <span id="boxSize" class="muted" data-mode="crop" dir="ltr"></span>
+    <button id="copyPartBtn" type="button" data-mode="crop" data-t>Copy this part</button>
+    <span data-mode="rotate" class="row"><label for="degrees" data-t>Angle</label>
+      <input id="angle" type="range" min="-180" max="180" step="0.5" dir="ltr" data-t-aria="Angle">
+      <input id="degrees" type="text" inputmode="decimal" maxlength="6" dir="ltr" autocomplete="off"></span>
+    <span data-mode="resize" class="row"><label for="newWidth" data-t>Width</label>
+      <input id="newWidth" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off">
+      <label for="newHeight" data-t>Height</label>
+      <input id="newHeight" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off">
+      <input id="keepShape" type="checkbox" checked><label for="keepShape" data-t>Keep the shape</label></span>
+    <button id="cancelBtn" type="button" data-t>Cancel</button>
+    <button id="applyBtn" type="button" class="primary" data-t>Apply</button>
+  </div>
   <div id="stage">
-    <img id="picture" alt="" draggable="false">
+    <div id="sheet" dir="ltr">
+      <img id="picture" alt="" draggable="false" crossorigin="anonymous">
+      <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
+    </div>
     <p id="viewMessage" role="status" hidden></p>
   </div>
   <div id="steps" class="row">
@@ -37,9 +71,21 @@
     <button id="nextBtn" type="button" data-t>Next</button>
   </div>
 </main>
+
+<dialog id="ask">
+  <form method="dialog">
+    <p data-t>Save your edits as a copy?</p>
+    <div class="row">
+      <button value="save" class="primary" data-t>Save a copy</button>
+      <button value="drop" data-t>Don't save</button>
+      <button value="" data-t>Cancel</button>
+    </div>
+  </form>
+</dialog>
 <script src="api.js"></script>
 <script src="strings.js"></script>
 <script src="app.js"></script>
 <script src="view.js"></script>
+<script src="edit.js"></script>
 </body>
 </html>

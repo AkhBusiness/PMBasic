@@ -2,6 +2,13 @@
 let at = 0
 let full = false
 
+function note(text, isError = false, values) {
+  $('note').textContent = $('note').title = t(text, values)
+  $('note').classList.toggle('error', isError)
+}
+
+const isLoaded = () => $('picture').complete && $('picture').naturalWidth > 0
+
 function showPicture(index) {
   at = index
   const { name, path } = here.pictures[at]
@@ -9,31 +16,38 @@ function showPicture(index) {
   $('view').hidden = false
   $('name').textContent = $('name').title = name
   $('place').textContent = t('{n} of {total}', { n: at + 1, total: here.pictures.length })
-  $('previousBtn').disabled = at === 0
-  $('nextBtn').disabled = at === here.pictures.length - 1
   $('viewMessage').hidden = true
-  $('picture').hidden = false
-  $('sizeBtn').disabled = true
-  setFull(false)
+  $('sheet').hidden = $('picture').hidden = false
+  note('')
   $('picture').src = window.api.picture(path)
+  setFull(false)
+  showTools()
 }
 
-function step(by) {
-  if (here.pictures[at + by]) showPicture(at + by)
+function showSteps() {
+  const wait = !!mode || busy
+  $('previousBtn').disabled = wait || at === 0
+  $('nextBtn').disabled = wait || at >= here.pictures.length - 1
 }
 
-function close() {
+async function step(by) {
+  // Saving adds a file to the list, so the place is looked up again.
+  const path = here.pictures[at + by]?.path
+  if (!path || mode || !(await mayLeave())) return
+  const index = here.pictures.findIndex((p) => p.path === path)
+  if (index >= 0) showPicture(index)
+  else close()
+}
+
+async function close() {
+  if (!(await mayLeave())) return
   $('view').hidden = true
   $('home').hidden = false
   $('picture').removeAttribute('src')
-  const button = $('items').children[here.folders.length + at].firstChild
-  button.scrollIntoView({ block: 'center' })
-  button.focus({ preventScroll: true })
+  const button = $('items').children[here.folders.length + at]?.firstChild
+  button?.scrollIntoView({ block: 'center' })
+  button?.focus({ preventScroll: true })
 }
-
-// Full size is one dot of the picture on one dot of the screen, also when Windows enlarges everything.
-const fullWidth = () => $('picture').naturalWidth / devicePixelRatio
-const fullHeight = () => $('picture').naturalHeight / devicePixelRatio
 
 function setFull(on) {
   full = on
@@ -44,45 +58,52 @@ function setFull(on) {
   if (full) stage.scrollTo((stage.scrollWidth - stage.clientWidth) / 2 * (language === 'ar' ? -1 : 1), (stage.scrollHeight - stage.clientHeight) / 2)
 }
 
+// Full size is one dot of the picture on one dot of the screen, also when Windows enlarges everything.
 // In the window, a picture is made smaller to fit but never larger. When it already fits in full size,
 // there is nothing to switch.
 function measure() {
-  const known = $('picture').complete && $('picture').naturalWidth > 0
+  const known = isLoaded()
+  const w = width() / devicePixelRatio, h = height() / devicePixelRatio
   const { clientWidth, clientHeight } = $('stage')
-  const scale = Math.min(1, clientWidth / fullWidth(), clientHeight / fullHeight())
-  $('picture').style.width = known ? `${fullWidth() * (full ? 1 : scale)}px` : ''
-  $('sizeBtn').disabled = !known || (scale === 1 && !full)
+  const scale = Math.min(1, clientWidth / w, clientHeight / h)
+  $('sheet').style.width = known ? `${w * (full ? 1 : scale)}px` : ''
+  $('sheet').style.height = known ? `${h * (full ? 1 : scale)}px` : ''
+  $('sizeBtn').disabled = !known || !!mode || (scale === 1 && !full)
+  if (mode === 'rotate') showAngle()
 }
 
-$('picture').addEventListener('load', measure)
+$('picture').addEventListener('load', () => { measure(); showTools() })
 $('picture').addEventListener('error', () => {
-  $('picture').hidden = true
+  if ($('view').hidden) return
+  $('sheet').hidden = true
   $('viewMessage').textContent = t('This picture could not be opened. It may be damaged, deleted or moved.')
   $('viewMessage').hidden = false
+  showTools()
 })
-window.addEventListener('resize', () => { if (!$('view').hidden) measure() })
+new ResizeObserver(() => { if (!$('view').hidden) measure() }).observe($('stage'))
 
 $('backBtn').addEventListener('click', close)
 $('previousBtn').addEventListener('click', () => step(-1))
 $('nextBtn').addEventListener('click', () => step(1))
 $('sizeBtn').addEventListener('click', () => setFull(!full))
-$('picture').addEventListener('dblclick', () => { if (!$('sizeBtn').disabled) setFull(!full) })
+$('sheet').addEventListener('dblclick', () => { if (!$('sizeBtn').disabled) setFull(!full) })
 
 // A large picture is moved by dragging it.
-$('picture').addEventListener('pointerdown', (e) => {
-  if (!full || e.button !== 0) return
-  $('picture').setPointerCapture(e.pointerId)
+$('sheet').addEventListener('pointerdown', (e) => {
+  if (full && e.button === 0) $('sheet').setPointerCapture(e.pointerId)
 })
-$('picture').addEventListener('pointermove', (e) => {
-  if ($('picture').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
+$('sheet').addEventListener('pointermove', (e) => {
+  if (full && $('sheet').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
 })
 
 document.addEventListener('keydown', (e) => {
-  if ($('view').hidden) return
+  if ($('view').hidden || $('ask').open) return
   // In Arabic the next picture is on the left, like its button.
   const forward = language === 'ar' ? 'ArrowLeft' : 'ArrowRight'
-  if (e.key === 'Escape') close()
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+  if (e.key === 'Escape') {
+    if (mode) $('cancelBtn').click()
+    else close()
+  } else if (!mode && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault()
     step(e.key === forward ? 1 : -1)
   }

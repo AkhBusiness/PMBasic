@@ -5,7 +5,7 @@
   "build": { "frontendDist": "../src", "beforeDevCommand": "npm run ui", "beforeBuildCommand": "npm run ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "PMBasic", "width": 1000, "height": 720, "minWidth": 520, "minHeight": 480 }],
+    "windows": [{ "create": false, "title": "PMBasic", "width": 1000, "height": 720, "minWidth": 520, "minHeight": 480 }],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost",
       "assetProtocol": { "enable": true, "scope": [] }

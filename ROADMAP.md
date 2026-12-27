@@ -5,7 +5,7 @@ A simple app to browse, edit and convert pictures. Fixes in between raise the la
 | Version | What | Status |
 |---|---|---|
 | 0.0.1 | Browse a folder with previews, view a picture full size, next and previous. JPG, PNG, WebP, GIF and BMP | Done |
-| 0.1.0 | Rotate (also by any angle), flip, crop, resize, undo and redo, copy and paste | Planned |
+| 0.1.0 | Rotate (also by any angle), flip, crop, resize, undo and redo, copy and paste. Edits are saved as a new file | Built, waiting for the owner's test |
 | 0.2.0 | Convert and make smaller, many at once. Adds TIFF | Planned |
 | 0.3.0 | Auto correct, brightness, contrast, color, red-eye | Planned |
 | 0.4.0 | Draw: pencil, marker, text, eraser, fill, color picker, and line, arrow, rectangle, circle and speech bubble | Planned |

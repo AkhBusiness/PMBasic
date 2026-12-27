@@ -7,16 +7,23 @@ use pmm_common::settings::Settings;
 use preview::Previews;
 use serde::Serialize;
 use std::{
-    fs, io,
+    fs,
+    io::{self, Write},
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
 };
-use tauri::{http::Response, AppHandle, Manager, State};
+use tauri::{
+    http::Response,
+    ipc::{InvokeBody, Request},
+    AppHandle, Emitter, Manager, State, WebviewWindowBuilder,
+};
 use tauri_plugin_dialog::DialogExt;
 
 struct Shared {
     settings: Settings,
     previews: Previews,
+    unsaved: AtomicBool,
 }
 
 #[derive(Serialize)]
@@ -98,10 +105,73 @@ fn set_language(value: String, shared: State<Shared>) -> Result<(), &'static str
     shared.settings.set("language", &value).map_err(|_| "Could not save the setting.")
 }
 
+/// Writes "name - edited.jpg" next to the original, or "name - edited 2.jpg" when that is taken.
+fn save_next_to(original: &Path, end: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    let name = original.file_stem().unwrap_or_default().to_string_lossy();
+    for n in 1.. {
+        let number = if n == 1 { String::new() } else { format!(" {n}") };
+        let path = original.with_file_name(format!("{name} - edited{number}.{end}"));
+        let mut file = match fs::File::create_new(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            other => other?,
+        };
+        if let Err(e) = file.write_all(bytes) {
+            // Half a picture is of no use.
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(e);
+        }
+        return Ok(path);
+    }
+    unreachable!()
+}
+
+#[tauri::command(async)]
+fn save(request: Request, app: AppHandle) -> Result<PathBuf, &'static str> {
+    const FAILED: &str = "The picture could not be saved.";
+    let header = |name| request.headers().get(name).and_then(|v| v.to_str().ok()).ok_or(FAILED);
+    let original = PathBuf::from(percent_decode_str(header("original")?).decode_utf8_lossy().into_owned());
+    let end = header("end")?;
+    let InvokeBody::Raw(bytes) = request.body() else { return Err(FAILED) };
+    if !["jpg", "png", "webp"].contains(&end) || !is_picture(&original) || !app.asset_protocol_scope().is_allowed(&original) {
+        return Err(FAILED);
+    }
+    save_next_to(&original, end, bytes).map_err(|e| match e.kind() {
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "PMBasic may not save in this folder.",
+        io::ErrorKind::StorageFull => "The disk is full.",
+        io::ErrorKind::NotFound => "The folder was deleted or moved.",
+        _ => FAILED,
+    })
+}
+
+#[tauri::command]
+fn unsaved(value: bool, shared: State<Shared>) {
+    shared.unsaved.store(value, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new() })
+        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new(), unsaved: AtomicBool::new(false) })
+        .setup(|app| {
+            // Made here and not by the config, because Paste needs the clipboard.
+            let config = app.config().app.windows[0].clone();
+            WebviewWindowBuilder::from_config(app.handle(), &config)?.enable_clipboard_access().build()?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<Shared>().unsaved.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.emit("closing", ());
+                }
+            }
+        })
         .register_asynchronous_uri_scheme_protocol("preview", |context, request, responder| {
             let file = percent_decode_str(request.uri().path().trim_start_matches('/')).decode_utf8_lossy().into_owned();
             let file = PathBuf::from(file);
@@ -120,7 +190,26 @@ fn main() {
                 answer(None);
             }
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language])
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, unsaved, quit])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saving_never_replaces_a_file() {
+        let folder = std::env::temp_dir().join(format!("pmbasic-test-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let original = folder.join("a.b.jpg");
+        fs::write(&original, "original").unwrap();
+        let first = save_next_to(&original, "jpg", b"1").unwrap();
+        let second = save_next_to(&original, "jpg", b"2").unwrap();
+        assert_eq!(first.file_name().unwrap(), "a.b - edited.jpg");
+        assert_eq!(second.file_name().unwrap(), "a.b - edited 2.jpg");
+        assert_eq!((fs::read(&original).unwrap(), fs::read(&first).unwrap()), (b"original".to_vec(), b"1".to_vec()));
+        fs::remove_dir_all(folder).unwrap();
+    }
 }

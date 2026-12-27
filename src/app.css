@@ -21,10 +21,35 @@ header h1 { margin: 0; }
 #stage { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; border-radius: 8px; background: var(--panel); }
 /* The margin centers the picture, and still lets a large one be scrolled to its edges. */
 #stage > * { margin: auto; }
-#picture { flex: none; max-width: 100%; max-height: 100%; }
 #stage.full { overflow: auto; cursor: grab; }
 #stage.full:active { cursor: grabbing; }
-#stage.full #picture { max-width: none; max-height: none; }
+/* The sheet has the size of the picture on the screen. The frame of crop and paste lies on it. */
+#sheet { flex: none; position: relative; touch-action: none; user-select: none; }
+#sheet > img, #sheet > canvas, #box > canvas { display: block; width: 100%; height: 100%; }
+#sheet.crop, #sheet.paste { overflow: hidden; }
+#sheet.crop { cursor: crosshair; }
+#box { position: absolute; cursor: move; outline: 2px solid var(--accent); outline-offset: -2px; }
+.crop > #box { box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); }
+#box > canvas { pointer-events: none; }
+#box i { position: absolute; width: 16px; height: 16px; border: 2px solid var(--on-accent); background: var(--accent); }
+#box [data-corner^="n"] { top: 0; }
+#box [data-corner^="s"] { bottom: 0; }
+#box [data-corner$="w"] { left: 0; }
+#box [data-corner$="e"] { right: 0; }
+#box [data-corner="nw"], #box [data-corner="se"] { cursor: nwse-resize; }
+#box [data-corner="ne"], #box [data-corner="sw"] { cursor: nesw-resize; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.bar button, .bar input { height: 32px; padding: 0 10px; }
+.bar label { margin: 0; }
+.bar input { flex: none; width: 72px; }
+#angle { width: 260px; padding: 0; accent-color: var(--accent); }
+#keepShape { width: 18px; height: 18px; accent-color: var(--accent); }
+#boxSize { min-width: 90px; font-variant-numeric: tabular-nums; }
+#note { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+#note.error { color: var(--error); }
+#ask { padding: 20px 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+#ask::backdrop { background: rgb(0 0 0 / .5); }
+#ask p { margin-bottom: 16px; font-weight: 600; }
 #viewMessage { padding: 16px; color: var(--error); }
 #steps { justify-content: center; }
 #place { min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }

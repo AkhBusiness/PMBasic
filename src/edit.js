@@ -1,0 +1,405 @@
+// Editing: a list of steps, always applied to the original. Undo takes the last step away and applies the rest again.
+const LONGEST = 16384, MOST_DOTS = 120e6 // More than this and the page runs out of memory.
+let steps = []
+let undone = []
+let edited = null // The picture after the steps, or null when there are none.
+let mode = null // The tool that is waiting for Apply: crop, rotate, resize or paste.
+let box = null // The frame of crop and paste, in dots of the picture.
+let busy = false
+
+const fitsLimits = (w, h) => w >= 1 && h >= 1 && w <= LONGEST && h <= LONGEST && w * h <= MOST_DOTS
+const width = () => (edited ? edited.width : $('picture').naturalWidth)
+const height = () => (edited ? edited.height : $('picture').naturalHeight)
+
+// What the copy is saved as. The page can write only these, so GIF and BMP become PNG.
+function saveType() {
+  const end = here.pictures[at].name.split('.').pop().toLowerCase()
+  return ['jpg', 'jpeg', 'jfif'].includes(end) ? ['jpg', 'image/jpeg'] : end === 'webp' ? ['webp', 'image/webp'] : ['png', 'image/png']
+}
+
+// ---- The steps ----
+
+function turnedSize(w, h, degrees) {
+  const angle = degrees * Math.PI / 180, cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
+  // Without the small number, a quarter turn could come out one dot larger.
+  return [Math.ceil(w * cos + h * sin - 1e-6), Math.ceil(w * sin + h * cos - 1e-6)]
+}
+
+function apply(source, w, h, step) {
+  const [toW, toH] = step.type === 'rotate' ? turnedSize(w, h, step.degrees) : step.type === 'crop' || step.type === 'resize' ? [step.w, step.h] : [w, h]
+  const canvas = Object.assign(document.createElement('canvas'), { width: toW, height: toH })
+  const pen = canvas.getContext('2d')
+  pen.imageSmoothingQuality = 'high'
+  if (step.type === 'rotate') {
+    // JPG has no transparency, so the new corners are white there.
+    if (saveType()[0] === 'jpg') {
+      pen.fillStyle = '#fff'
+      pen.fillRect(0, 0, toW, toH)
+    }
+    const angle = step.degrees * Math.PI / 180
+    const exact = (n) => (Math.abs(n - Math.round(n)) < 1e-9 ? Math.round(n) : n)
+    const cos = exact(Math.cos(angle)), sin = exact(Math.sin(angle))
+    pen.setTransform(cos, sin, -sin, cos, toW / 2, toH / 2)
+    pen.drawImage(source, -w / 2, -h / 2, w, h)
+  } else if (step.type === 'flip') {
+    pen.setTransform(step.sideways ? -1 : 1, 0, 0, step.sideways ? 1 : -1, step.sideways ? w : 0, step.sideways ? 0 : h)
+    pen.drawImage(source, 0, 0, w, h)
+  } else if (step.type === 'crop') {
+    pen.drawImage(source, step.x, step.y, toW, toH, 0, 0, toW, toH)
+  } else if (step.type === 'resize') {
+    pen.drawImage(source, 0, 0, toW, toH)
+  } else {
+    pen.drawImage(source, 0, 0, w, h)
+    pen.drawImage(step.picture, step.x, step.y, step.w, step.h)
+  }
+  return canvas
+}
+
+function show(canvas) {
+  if (edited) {
+    edited.remove()
+    edited.width = 0 // Gives the memory back now.
+  }
+  edited = canvas
+  $('picture').hidden = !!edited
+  if (edited) $('sheet').prepend(edited)
+  window.api.unsaved(!!edited)
+  setFull(false)
+  showTools()
+}
+
+function add(step) {
+  const [w, h] = step.type === 'rotate' ? turnedSize(width(), height(), step.degrees) : [step.w ?? width(), step.h ?? height()]
+  if (step.type !== 'paste' && !fitsLimits(w, h)) return note('The picture would become too large.', true)
+  note('')
+  steps.push(step)
+  undone = []
+  show(apply(edited ?? $('picture'), width(), height(), step))
+}
+
+function undo() {
+  if (!steps.length || mode || busy) return
+  undone.push(steps.pop())
+  note('')
+  let now = null
+  for (const step of steps) {
+    const next = apply(now ?? $('picture'), now ? now.width : $('picture').naturalWidth, now ? now.height : $('picture').naturalHeight, step)
+    if (now) now.width = 0
+    now = next
+  }
+  show(now)
+}
+
+function redo() {
+  if (!undone.length || mode || busy) return
+  const rest = undone
+  add(rest.pop())
+  undone = rest
+  showTools()
+}
+
+function forget() {
+  steps = []
+  undone = []
+  if (edited) show(null)
+}
+
+function showTools() {
+  const known = isLoaded(), ready = known && !busy && fitsLimits($('picture').naturalWidth, $('picture').naturalHeight)
+  for (const button of $('tools').children) button.disabled = !ready
+  if (known && !busy && !ready) note('This picture is too large to edit.', true)
+  $('undoBtn').disabled ||= !steps.length
+  $('redoBtn').disabled ||= !undone.length
+  $('saveBtn').disabled ||= !steps.length
+  $('tools').hidden = !!mode
+  $('mode').hidden = !mode
+  for (const part of $('mode').querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode
+  $('box').hidden = !box
+  $('sheet').className = mode ?? ''
+  $('backBtn').disabled = !!mode || busy
+  showSteps()
+}
+
+// ---- Tools that wait for Apply ----
+
+function enter(name) {
+  if (busy || mode) return
+  setFull(false)
+  note('')
+  mode = name
+  if (name === 'crop') box = { x: 0, y: 0, w: width(), h: height() }
+  if (name === 'rotate') $('angle').value = $('degrees').value = 0
+  if (name === 'resize') {
+    $('newWidth').value = width()
+    $('newHeight').value = height()
+  }
+  showTools()
+  showBox()
+  measure()
+  const first = { rotate: 'degrees', resize: 'newWidth' }[name]
+  if (first) $(first).select()
+}
+
+function leaveMode() {
+  mode = box = null
+  $('box').querySelector('canvas')?.remove()
+  $('sheet').style.transform = ''
+  showTools()
+  measure()
+}
+
+// Arabic digits work too.
+const plainNumber = (text) => Number(text.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٫]/, '.').replace(/[−–]/, '-') || NaN)
+
+function finish() {
+  if (!mode) return
+  const whole = (b) => {
+    const x = Math.round(b.x), y = Math.round(b.y)
+    return { x, y, w: Math.max(1, Math.round(b.x + b.w) - x), h: Math.max(1, Math.round(b.y + b.h) - y) }
+  }
+  let step = null
+  if (mode === 'crop') {
+    const part = whole(box)
+    if (part.w !== width() || part.h !== height()) step = { type: 'crop', ...part }
+  } else if (mode === 'paste') {
+    step = { type: 'paste', picture: $('box').picture, ...whole(box) }
+  } else if (mode === 'rotate') {
+    const degrees = plainNumber($('degrees').value)
+    if (!(Math.abs(degrees) <= 360)) return note('Type an angle from -360 to 360.', true)
+    if (degrees % 360) step = { type: 'rotate', degrees }
+  } else {
+    const w = plainNumber($('newWidth').value), h = plainNumber($('newHeight').value)
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) return note('Type a width and a height in pixels.', true)
+    if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
+    if (w !== width() || h !== height()) step = { type: 'resize', w, h }
+  }
+  leaveMode()
+  if (step) add(step)
+}
+
+// Shows how the picture will stand, made smaller so that its corners stay in the window.
+function showAngle() {
+  const degrees = plainNumber($('degrees').value) || 0
+  const { offsetWidth: w, offsetHeight: h } = $('sheet')
+  const [turnedW, turnedH] = turnedSize(w, h, degrees)
+  const scale = Math.min(1, $('stage').clientWidth / turnedW, $('stage').clientHeight / turnedH)
+  $('sheet').style.transform = `scale(${scale}) rotate(${degrees}deg)`
+}
+
+function keepShape(from, to, ratio) {
+  const size = plainNumber(from.value)
+  if ($('keepShape').checked && size > 0) to.value = Math.max(1, Math.round(size * ratio))
+}
+
+// ---- The frame ----
+
+function showBox() {
+  if (!box) return
+  const { style } = $('box')
+  style.left = `${box.x / width() * 100}%`
+  style.top = `${box.y / height() * 100}%`
+  style.width = `${box.w / width() * 100}%`
+  style.height = `${box.h / height() * 100}%`
+  $('boxSize').textContent = `${Math.round(box.w)} × ${Math.round(box.h)}`
+}
+
+let drag = null
+function pointAt(e) {
+  const r = $('sheet').getBoundingClientRect()
+  const between = (n, max) => Math.min(max, Math.max(0, n))
+  return { x: between((e.clientX - r.left) / r.width * width(), width()), y: between((e.clientY - r.top) / r.height * height(), height()) }
+}
+
+$('sheet').addEventListener('pointerdown', (e) => {
+  if (!box || e.button !== 0) return
+  const p = pointAt(e), corner = e.target.dataset.corner
+  const all = mode === 'crop' && box.w >= width() && box.h >= height()
+  if (corner) {
+    // The opposite corner stays where it is.
+    drag = { still: { x: corner.includes('w') ? box.x + box.w : box.x, y: corner.includes('n') ? box.y + box.h : box.y }, ratio: box.w / box.h }
+  } else if (!all && $('box').contains(e.target)) {
+    drag = { move: { x: p.x - box.x, y: p.y - box.y } }
+  } else if (mode === 'crop') {
+    drag = { still: p }
+  } else return
+  $('sheet').setPointerCapture(e.pointerId)
+  e.preventDefault()
+})
+
+$('sheet').addEventListener('pointermove', (e) => {
+  if (!drag || !box) return
+  const p = pointAt(e)
+  if (drag.move) {
+    box.x = p.x - drag.move.x
+    box.y = p.y - drag.move.y
+    if (mode === 'crop') {
+      box.x = Math.min(width() - box.w, Math.max(0, box.x))
+      box.y = Math.min(height() - box.h, Math.max(0, box.y))
+    }
+  } else {
+    const dx = p.x - drag.still.x, dy = p.y - drag.still.y
+    let w = Math.max(1, Math.abs(dx)), h = Math.max(1, Math.abs(dy))
+    if (mode === 'paste') {
+      w = Math.max(w, h * drag.ratio)
+      h = w / drag.ratio
+    }
+    box = { x: dx < 0 ? drag.still.x - w : drag.still.x, y: dy < 0 ? drag.still.y - h : drag.still.y, w, h }
+    // A frame started at the very edge still stays inside the picture.
+    if (mode === 'crop') {
+      box.x = Math.min(width() - w, Math.max(0, box.x))
+      box.y = Math.min(height() - h, Math.max(0, box.y))
+    }
+  }
+  showBox()
+})
+for (const end of ['pointerup', 'pointercancel']) $('sheet').addEventListener(end, () => { drag = null })
+
+// ---- Copy and paste ----
+
+const toBlob = (canvas, type) => new Promise((done, failed) => canvas.toBlob((b) => (b ? done(b) : failed(new Error('too large'))), type, 0.95))
+
+async function whileBusy(work) {
+  busy = true
+  showTools()
+  try {
+    return await work()
+  } finally {
+    busy = false
+    showTools()
+  }
+}
+
+// In the crop tool only the chosen part is copied.
+function copy() {
+  if (busy || !isLoaded() || $('cropBtn').disabled || (mode && mode !== 'crop')) return
+  const part = { type: 'crop', x: 0, y: 0, w: width(), h: height() }
+  if (box) Object.assign(part, { x: Math.round(box.x), y: Math.round(box.y), w: Math.max(1, Math.round(box.w)), h: Math.max(1, Math.round(box.h)) })
+  const canvas = apply(edited ?? $('picture'), width(), height(), part)
+  return whileBusy(async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(canvas, 'image/png') })])
+      note('Copied.')
+    } catch {
+      note('The picture could not be copied.', true)
+    }
+    canvas.width = 0
+  })
+}
+
+async function paste(blob) {
+  if (busy || mode || !isLoaded() || $('pasteBtn').disabled) return
+  const picture = blob && await createImageBitmap(blob).catch(() => null)
+  if (!picture) return note('There is no picture to paste. Copy one first.', true)
+  const scale = Math.min(1, width() / picture.width, height() / picture.height)
+  const w = picture.width * scale, h = picture.height * scale
+  enter('paste')
+  box = { x: (width() - w) / 2, y: (height() - h) / 2, w, h }
+  const seen = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height })
+  seen.getContext('2d').drawImage(picture, 0, 0)
+  $('box').picture = picture
+  $('box').prepend(seen)
+  $('box').hidden = false
+  showBox()
+}
+
+async function pasteFromButton() {
+  let blob = null
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) blob ??= await item.getType(type)
+    }
+  } catch { /* The same as nothing to paste. */ }
+  await paste(blob)
+}
+
+// ---- Saving, always as a new file ----
+
+// Gives the path of the new file, or null.
+async function save() {
+  if (!edited || busy || mode) return null
+  const original = here.pictures[at].path, [end, type] = saveType()
+  return whileBusy(async () => {
+    let bytes
+    try {
+      bytes = new Uint8Array(await (await toBlob(edited, type)).arrayBuffer())
+    } catch {
+      note('The picture could not be saved.', true)
+      return null
+    }
+    const { value, error } = await window.api.save(bytes, original, end)
+    if (error) {
+      note(error, true)
+      return null
+    }
+    forget()
+    await refresh()
+    return value
+  })
+}
+
+async function saveAndShow() {
+  const path = await save()
+  if (!path) return
+  const index = here.pictures.findIndex((p) => p.path === path)
+  if (index >= 0) showPicture(index)
+  note('Saved as {name}', false, { name: path.split('\\').pop() })
+}
+
+// Asks about unsaved edits first. Gives false when the user wants to stay.
+async function mayLeave() {
+  if (busy || $('ask').open) return false
+  if (mode) leaveMode()
+  if (!steps.length) return true
+  $('ask').returnValue = ''
+  $('ask').showModal()
+  await new Promise((done) => $('ask').addEventListener('close', done, { once: true }))
+  if ($('ask').returnValue === 'save') return !!(await save())
+  if ($('ask').returnValue !== 'drop') return false
+  forget()
+  return true
+}
+
+window.api.onClosing(async () => { if (await mayLeave()) window.api.quit() })
+
+// ---- Buttons and keys ----
+
+$('leftBtn').addEventListener('click', () => add({ type: 'rotate', degrees: -90 }))
+$('rightBtn').addEventListener('click', () => add({ type: 'rotate', degrees: 90 }))
+$('angleBtn').addEventListener('click', () => enter('rotate'))
+$('sidewaysBtn').addEventListener('click', () => add({ type: 'flip', sideways: true }))
+$('upsideBtn').addEventListener('click', () => add({ type: 'flip', sideways: false }))
+$('cropBtn').addEventListener('click', () => enter('crop'))
+$('resizeBtn').addEventListener('click', () => enter('resize'))
+$('undoBtn').addEventListener('click', undo)
+$('redoBtn').addEventListener('click', redo)
+$('copyBtn').addEventListener('click', copy)
+$('copyPartBtn').addEventListener('click', copy)
+$('pasteBtn').addEventListener('click', pasteFromButton)
+$('saveBtn').addEventListener('click', saveAndShow)
+$('applyBtn').addEventListener('click', finish)
+$('cancelBtn').addEventListener('click', () => { note(''); leaveMode() })
+$('angle').addEventListener('input', () => { $('degrees').value = $('angle').value; showAngle() })
+$('degrees').addEventListener('input', () => { $('angle').value = plainNumber($('degrees').value) || 0; showAngle() })
+$('newWidth').addEventListener('input', () => keepShape($('newWidth'), $('newHeight'), height() / width()))
+$('newHeight').addEventListener('input', () => keepShape($('newHeight'), $('newWidth'), width() / height()))
+$('keepShape').addEventListener('change', () => keepShape($('newWidth'), $('newHeight'), height() / width()))
+
+const inText = (e) => e.target.matches?.('input[type=text]')
+document.addEventListener('paste', (e) => {
+  if ($('view').hidden || inText(e) || $('ask').open) return
+  e.preventDefault()
+  paste([...e.clipboardData.files].find((f) => f.type.startsWith('image/')))
+})
+document.addEventListener('keydown', (e) => {
+  // Loading the page again would lose the edits.
+  if (e.code === 'F5' || (e.ctrlKey && e.code === 'KeyR')) return e.preventDefault()
+  if ($('view').hidden || $('ask').open) return
+  if (mode && e.key === 'Enter' && e.target.tagName !== 'BUTTON') return finish()
+  if (!e.ctrlKey || e.altKey || inText(e)) return
+  // By place on the keyboard, so that they work with Arabic letters too.
+  const run = { KeyZ: e.shiftKey ? redo : undo, KeyY: redo, KeyC: copy, KeyS: saveAndShow }[e.code]
+  if (!run) return
+  e.preventDefault()
+  run()
+})
