@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PMBasic</title>
+<link rel="stylesheet" href="common/theme.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="home">
+  <header class="row between">
+    <h1 class="row"><img src="common/icon.svg" alt="" width="32" height="32">PMBasic</h1>
+    <select id="language" aria-label="Language / اللغة"><option value="ar">العربية</option><option value="en">English</option></select>
+  </header>
+  <div class="row">
+    <button id="upBtn" type="button" data-t>Up</button>
+    <p id="path" dir="ltr"></p>
+    <button id="openBtn" type="button" class="primary" data-t>Open folder</button>
+  </div>
+  <p id="message" role="status" hidden></p>
+  <ul id="items"></ul>
+</main>
+
+<main id="view" hidden>
+  <div class="row">
+    <button id="backBtn" type="button" data-t>Back</button>
+    <h2 id="name" dir="auto"></h2>
+    <button id="sizeBtn" type="button"></button>
+  </div>
+  <div id="stage">
+    <img id="picture" alt="" draggable="false">
+    <p id="viewMessage" role="status" hidden></p>
+  </div>
+  <div id="steps" class="row">
+    <button id="previousBtn" type="button" data-t>Previous</button>
+    <span id="place" class="muted"></span>
+    <button id="nextBtn" type="button" data-t>Next</button>
+  </div>
+</main>
+<script src="api.js"></script>
+<script src="strings.js"></script>
+<script src="app.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

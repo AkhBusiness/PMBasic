@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PMBasic",
+  "identifier": "app.pmbasic.desktop",
+  "build": { "frontendDist": "../src", "beforeDevCommand": "npm run ui", "beforeBuildCommand": "npm run ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "PMBasic", "width": 1000, "height": 720, "minWidth": 520, "minHeight": 480 }],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost",
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "nsis",
+    "publisher": "AkhBusiness",
+    "icon": ["../common/brand/PMBasic/PMBasic.ico", "../common/brand/PMBasic/PNG/PMBasic-256.png"],
+    "resources": { "../licenses/README.txt": "licenses/README.txt" },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser", "installerIcon": "../common/brand/PMBasic/PMBasic.ico", "uninstallerIcon": "../common/brand/PMBasic/PMBasic.ico", "installerHooks": "installer.nsh" }
+    }
+  }
+}

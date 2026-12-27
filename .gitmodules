@@ -1,0 +1,4 @@
+[submodule "common"]
+	path = common
+	url = https://github.com/AkhBusiness/PMM-Common.git
+	branch = main

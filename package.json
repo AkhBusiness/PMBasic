@@ -1,0 +1,14 @@
+{
+  "name": "pmbasic",
+  "version": "0.0.1",
+  "description": "Browse, edit and convert pictures, on Windows",
+  "private": true,
+  "scripts": {
+    "ui": "node -e \"require('fs').cpSync('common/ui','src/common',{recursive:true});require('fs').cpSync('common/brand/PMBasic/PMBasic.svg','src/common/icon.svg')\"",
+    "start": "tauri dev",
+    "dist": "node scripts/dist.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
