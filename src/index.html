@@ -17,8 +17,79 @@
     <p id="path" dir="ltr"></p>
     <button id="openBtn" type="button" class="primary" data-t>Open folder</button>
   </div>
+  <div id="choosing" class="bar" hidden>
+    <button id="allBtn" type="button" data-t>Choose all</button>
+    <button id="noneBtn" type="button" data-t>Choose none</button>
+    <span id="chosen" class="muted" role="status"></span>
+    <button id="convertBtn" type="button" class="primary" data-t>Convert or make smaller</button>
+  </div>
   <p id="message" role="status" hidden></p>
   <ul id="items"></ul>
+</main>
+
+<main id="convert" hidden>
+  <div class="row">
+    <button id="convertBackBtn" type="button" data-t>Back</button>
+    <h2 id="convertTitle"></h2>
+  </div>
+  <div id="choices">
+    <div>
+      <label for="format" data-t>Convert to</label>
+      <div class="row"><select id="format">
+        <option value="" data-t>Same as the original</option>
+        <option value="jpg">JPG</option>
+        <option value="png">PNG</option>
+        <option value="webp">WebP</option>
+        <option value="tiff">TIFF</option>
+        <option value="bmp">BMP</option>
+        <option value="gif">GIF</option>
+      </select></div>
+    </div>
+    <div id="qualityRow">
+      <label for="quality" data-t>Quality</label>
+      <div class="row"><select id="quality">
+        <option value="92" data-t>High</option>
+        <option value="80" data-t selected>Normal</option>
+        <option value="60" data-t>Small file</option>
+      </select></div>
+    </div>
+    <div>
+      <label for="side" data-t>Longest side</label>
+      <div class="row"><select id="side">
+        <option value="" data-t>Same as the original</option>
+        <option value="3840">3840</option>
+        <option value="2560">2560</option>
+        <option value="1920">1920</option>
+        <option value="1280">1280</option>
+        <option value="800">800</option>
+      </select></div>
+    </div>
+    <div>
+      <label for="fit" data-t>Fit each picture in (MB)</label>
+      <div class="row"><input id="fit" type="text" inputmode="decimal" maxlength="8" autocomplete="off" data-t-placeholder="No limit"></div>
+    </div>
+  </div>
+  <p id="fitHint" class="muted" data-t hidden>To fit this size, the quality is lowered first, and then the picture is made smaller.</p>
+  <div class="row">
+    <span class="muted" data-t>Saving to</span>
+    <p id="saveTo" dir="ltr"></p>
+    <button id="saveToBtn" type="button" data-t>Change</button>
+  </div>
+  <div>
+    <button id="startBtn" type="button" class="primary" data-t>Convert</button>
+    <button id="stopBtn" type="button" data-t hidden>Stop</button>
+  </div>
+  <p id="convertMessage" class="error" role="status" hidden></p>
+  <div id="bar" hidden>
+    <progress id="done"></progress>
+    <span id="doneText" class="muted"></span>
+  </div>
+  <section id="result" hidden>
+    <h2 id="resultTitle" role="status"></h2>
+    <p id="sizes" class="muted"></p>
+    <button id="showBtn" type="button" data-t>Show the new pictures</button>
+    <ul id="remarks"></ul>
+  </section>
 </main>
 
 <main id="view" hidden>
@@ -87,5 +158,6 @@
 <script src="app.js"></script>
 <script src="view.js"></script>
 <script src="edit.js"></script>
+<script src="convert.js"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod convert;
 mod preview;
 
+use convert::{Summary, Wanted};
 use percent_encoding::percent_decode_str;
 use pmm_common::settings::Settings;
 use preview::Previews;
@@ -24,6 +26,7 @@ struct Shared {
     settings: Settings,
     previews: Previews,
     unsaved: AtomicBool,
+    stop: AtomicBool,
 }
 
 #[derive(Serialize)]
@@ -40,7 +43,7 @@ struct Listing {
     pictures: Vec<Entry>,
 }
 
-const KNOWN: [&str; 7] = ["jpg", "jpeg", "jfif", "png", "webp", "gif", "bmp"];
+const KNOWN: [&str; 9] = ["jpg", "jpeg", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff"];
 
 fn is_picture(file: &Path) -> bool {
     file.extension().and_then(|e| e.to_str()).is_some_and(|e| KNOWN.contains(&e.to_ascii_lowercase().as_str()))
@@ -105,12 +108,11 @@ fn set_language(value: String, shared: State<Shared>) -> Result<(), &'static str
     shared.settings.set("language", &value).map_err(|_| "Could not save the setting.")
 }
 
-/// Writes "name - edited.jpg" next to the original, or "name - edited 2.jpg" when that is taken.
-fn save_next_to(original: &Path, end: &str, bytes: &[u8]) -> io::Result<PathBuf> {
-    let name = original.file_stem().unwrap_or_default().to_string_lossy();
+/// Writes "name.jpg", or "name 2.jpg" when that is taken. Never replaces a file.
+fn write_new(folder: &Path, name: &str, end: &str, bytes: &[u8]) -> io::Result<PathBuf> {
     for n in 1.. {
         let number = if n == 1 { String::new() } else { format!(" {n}") };
-        let path = original.with_file_name(format!("{name} - edited{number}.{end}"));
+        let path = folder.join(format!("{name}{number}.{end}"));
         let mut file = match fs::File::create_new(&path) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             other => other?,
@@ -136,12 +138,31 @@ fn save(request: Request, app: AppHandle) -> Result<PathBuf, &'static str> {
     if !["jpg", "png", "webp"].contains(&end) || !is_picture(&original) || !app.asset_protocol_scope().is_allowed(&original) {
         return Err(FAILED);
     }
-    save_next_to(&original, end, bytes).map_err(|e| match e.kind() {
+    let name = format!("{} - edited", original.file_stem().unwrap_or_default().to_string_lossy());
+    write_new(original.parent().ok_or(FAILED)?, &name, end, bytes).map_err(|e| match e.kind() {
         io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "PMBasic may not save in this folder.",
         io::ErrorKind::StorageFull => "The disk is full.",
         io::ErrorKind::NotFound => "The folder was deleted or moved.",
         _ => FAILED,
     })
+}
+
+/// Converts pictures of the open folder. The page hears "progress" after each one.
+#[tauri::command(async)]
+fn convert(files: Vec<PathBuf>, wanted: Wanted, folder: PathBuf, app: AppHandle, shared: State<Shared>) -> Result<Summary, &'static str> {
+    if !files.iter().all(|f| is_picture(f) && app.asset_protocol_scope().is_allowed(f)) {
+        return Err("This picture could not be converted.");
+    }
+    fs::create_dir_all(&folder).map_err(|_| "PMBasic may not save in this folder.")?;
+    shared.stop.store(false, Ordering::Relaxed);
+    Ok(convert::all(&files, &wanted, &folder, &shared.stop, |done| {
+        let _ = app.emit("progress", done);
+    }))
+}
+
+#[tauri::command]
+fn stop(shared: State<Shared>) {
+    shared.stop.store(true, Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -157,7 +178,7 @@ fn quit(app: AppHandle) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new(), unsaved: AtomicBool::new(false) })
+        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new(), unsaved: AtomicBool::new(false), stop: AtomicBool::new(false) })
         .setup(|app| {
             // Made here and not by the config, because Paste needs the clipboard.
             let config = app.config().app.windows[0].clone();
@@ -190,7 +211,24 @@ fn main() {
                 answer(None);
             }
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, unsaved, quit])
+        // TIFF for the page, which cannot open it itself.
+        .register_asynchronous_uri_scheme_protocol("tiff", |context, request, responder| {
+            let file = percent_decode_str(request.uri().path().trim_start_matches('/')).decode_utf8_lossy().into_owned();
+            let file = PathBuf::from(file);
+            let allowed = is_picture(&file) && context.app_handle().asset_protocol_scope().is_allowed(&file);
+            std::thread::spawn(move || {
+                let made = if allowed { convert::for_page(&file) } else { None };
+                let response = Response::builder()
+                    .status(if made.is_some() { 200 } else { 404 })
+                    .header("Content-Type", "image/bmp")
+                    // Without this, an edited picture could not be saved.
+                    .header("Access-Control-Allow-Origin", "*");
+                if let Ok(response) = response.body(made.unwrap_or_default()) {
+                    responder.respond(response);
+                }
+            });
+        })
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, stop, unsaved, quit])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
 }
@@ -205,10 +243,10 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         let original = folder.join("a.b.jpg");
         fs::write(&original, "original").unwrap();
-        let first = save_next_to(&original, "jpg", b"1").unwrap();
-        let second = save_next_to(&original, "jpg", b"2").unwrap();
-        assert_eq!(first.file_name().unwrap(), "a.b - edited.jpg");
-        assert_eq!(second.file_name().unwrap(), "a.b - edited 2.jpg");
+        let first = write_new(&folder, "a.b", "jpg", b"1").unwrap();
+        let second = write_new(&folder, "a.b", "jpg", b"2").unwrap();
+        assert_eq!(first.file_name().unwrap(), "a.b 2.jpg");
+        assert_eq!(second.file_name().unwrap(), "a.b 3.jpg");
         assert_eq!((fs::read(&original).unwrap(), fs::read(&first).unwrap()), (b"original".to_vec(), b"1".to_vec()));
         fs::remove_dir_all(folder).unwrap();
     }

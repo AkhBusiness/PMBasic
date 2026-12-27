@@ -2,6 +2,8 @@
 const $ = (id) => document.getElementById(id)
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></svg>'
 let here = null
+const chosen = new Set() // The paths of the ticked pictures.
+let lastTicked = null
 
 let message = ['', false]
 function say(text, isError = false) {
@@ -23,6 +25,8 @@ async function openFolder(folder) {
   const { value, error } = await window.api.open(folder)
   if (mine !== asked) return // Another folder was opened meanwhile.
   if (error) return say(error, true)
+  chosen.clear()
+  lastTicked = null
   showFolder(value)
   $('home').scrollTop = 0
 }
@@ -30,7 +34,11 @@ async function openFolder(folder) {
 // Reads the same folder again, after a picture was added to it.
 async function refresh() {
   const { value } = await window.api.open(here.path)
-  if (value) showFolder(value)
+  if (!value) return
+  const listed = new Set(value.pictures.map((p) => p.path))
+  for (const path of chosen) if (!listed.has(path)) chosen.delete(path)
+  lastTicked = null
+  showFolder(value)
 }
 
 function showFolder(value) {
@@ -41,8 +49,9 @@ function showFolder(value) {
   $('upBtn').disabled = !value.parent
   $('items').replaceChildren(
     ...value.folders.map((f) => tile(f, folderPicture(), () => openFolder(f.path))),
-    ...value.pictures.map((p, i) => tile(p, preview(p), () => showPicture(i)))
+    ...value.pictures.map((p, i) => withTick(tile(p, preview(p), () => showPicture(i)), p, i))
   )
+  showChosen()
   say(value.pictures.length ? '' : 'There are no pictures in this folder.')
 }
 
@@ -56,6 +65,34 @@ function tile({ name }, picture, open) {
   button.addEventListener('click', open)
   item.append(button)
   return item
+}
+
+function withTick(item, { name, path }, index) {
+  const tick = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'tick', ariaLabel: name, checked: chosen.has(path) })
+  tick.addEventListener('click', (e) => {
+    // With Shift, everything from the last one to this one, as in Windows.
+    const from = e.shiftKey && lastTicked !== null ? Math.min(lastTicked, index) : index
+    const to = e.shiftKey && lastTicked !== null ? Math.max(lastTicked, index) : index
+    for (const p of here.pictures.slice(from, to + 1)) {
+      if (tick.checked) chosen.add(p.path)
+      else chosen.delete(p.path)
+    }
+    lastTicked = index
+    showChosen()
+  })
+  item.append(tick)
+  return item
+}
+
+function showChosen() {
+  $('choosing').hidden = !here.pictures.length
+  $('chosen').textContent = t('Chosen: {n}', { n: chosen.size })
+  $('noneBtn').disabled = $('convertBtn').disabled = !chosen.size
+  $('allBtn').disabled = chosen.size === here.pictures.length
+  document.querySelectorAll('.tick').forEach((tick, i) => {
+    tick.checked = chosen.has(here.pictures[i].path)
+    tick.parentElement.classList.toggle('chosen', tick.checked)
+  })
 }
 
 function folderPicture() {
@@ -78,9 +115,12 @@ function preview({ path }) {
 function setLanguage(code) {
   language = $('language').value = code
   translatePage()
+  if (here) showChosen()
   say(...message)
 }
 
+$('allBtn').addEventListener('click', () => { here.pictures.forEach((p) => chosen.add(p.path)); showChosen() })
+$('noneBtn').addEventListener('click', () => { chosen.clear(); showChosen() })
 $('upBtn').addEventListener('click', () => openFolder(here.parent))
 $('openBtn').addEventListener('click', async () => {
   const { value } = await window.api.chooseFolder(here?.path)

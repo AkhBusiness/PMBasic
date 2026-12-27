@@ -45,10 +45,43 @@ const ARABIC = {
   'Type an angle from -360 to 360.': 'اكتب زاوية من -360 إلى 360.',
   'Type a width and a height in pixels.': 'اكتب العرض والارتفاع بالبكسل.',
 
+  'Choose all': 'اختيار الكل',
+  'Choose none': 'إلغاء الاختيار',
+  'Chosen: {n}': 'المختارة: {n}',
+  'Convert or make smaller': 'تحويل أو تصغير',
+  'Convert pictures: {n}': 'تحويل الصور: {n}',
+  'Convert to': 'التحويل إلى',
+  'Same as the original': 'مثل الأصل',
+  'Quality': 'الجودة',
+  'High': 'عالية',
+  'Normal': 'عادية',
+  'Small file': 'ملف صغير',
+  'Longest side': 'أطول ضلع بالبكسل',
+  'Fit each picture in (MB)': 'الحد الأقصى لكل صورة (م.ب)',
+  'No limit': 'بلا حد',
+  'To fit this size, the quality is lowered first, and then the picture is made smaller.': 'لتناسب هذا الحجم، تُخفض الجودة أولًا، ثم تُصغَّر الصورة.',
+  'Saving to': 'الحفظ في',
+  'Change': 'تغيير',
+  'Convert': 'تحويل',
+  'Stop': 'إيقاف',
+  'Type a size in MB, such as 2.': 'اكتب حجمًا بالميغابايت، مثل 2.',
+  'Converted: {n} of {total}': 'تم تحويل {n} من {total}',
+  'Stopped. Converted: {n} of {total}': 'تم الإيقاف. تم تحويل {n} من {total}',
+  '{before} MB before, {after} MB now': '{before} م.ب قبل التحويل، {after} م.ب الآن',
+  'Show the new pictures': 'عرض الصور الجديدة',
+
   // From the app itself (src-tauri).
   'PMBasic may not open this folder.': 'لا يُسمح لـ PMBasic بفتح هذا المجلد.',
   'The folder was deleted or moved.': 'حُذف المجلد أو نُقل.',
   'This folder could not be opened.': 'تعذر فتح هذا المجلد.',
+  'This picture could not be read. It may be damaged.': 'تعذرت قراءة هذه الصورة. قد تكون تالفة.',
+  'This picture could not be converted.': 'تعذر تحويل هذه الصورة.',
+  'This size is too small for this picture. Choose a larger one.': 'هذا الحجم صغير جدًا لهذه الصورة. اختر حجمًا أكبر.',
+  'This file has several pages or moves, so it can only be converted to another format.': 'هذا الملف متحرك أو فيه عدة صفحات، فلا يمكن إلا تحويله إلى صيغة أخرى.',
+  'Only the first picture of this file was kept.': 'بقيت الصورة الأولى فقط من هذا الملف.',
+  'This picture is too large for this format.': 'هذه الصورة كبيرة جدًا لهذه الصيغة.',
+  'The file was deleted or moved.': 'حُذف الملف أو نُقل.',
+  'PMBasic may not read this file.': 'لا يُسمح لـ PMBasic بقراءة هذا الملف.',
   'The disk is full.': 'القرص ممتلئ.',
   'PMBasic may not save in this folder.': 'لا يُسمح لـ PMBasic بالحفظ في هذا المجلد.',
   'Could not save the setting.': 'تعذر حفظ الإعداد.'
@@ -64,5 +97,6 @@ function translatePage() {
   document.documentElement.lang = language
   document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t((el.dataset.t ||= el.textContent))
+  for (const el of document.querySelectorAll('[data-t-placeholder]')) el.placeholder = t(el.dataset.tPlaceholder)
   for (const el of document.querySelectorAll('[data-t-aria]')) el.ariaLabel = t(el.dataset.tAria)
 }

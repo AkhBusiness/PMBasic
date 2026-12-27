@@ -7,7 +7,7 @@
     "withGlobalTauri": true,
     "windows": [{ "create": false, "title": "PMBasic", "width": 1000, "height": 720, "minWidth": 520, "minHeight": 480 }],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost",
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost http://tiff.localhost",
       "assetProtocol": { "enable": true, "scope": [] }
     }
   },
@@ -16,7 +16,7 @@
     "targets": "nsis",
     "publisher": "AkhBusiness",
     "icon": ["../common/brand/PMBasic/PMBasic.ico", "../common/brand/PMBasic/PNG/PMBasic-256.png"],
-    "resources": { "../licenses/README.txt": "licenses/README.txt" },
+    "resources": { "../licenses/*": "licenses/" },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": { "installMode": "currentUser", "installerIcon": "../common/brand/PMBasic/PMBasic.ico", "uninstallerIcon": "../common/brand/PMBasic/PMBasic.ico", "installerHooks": "installer.nsh" }

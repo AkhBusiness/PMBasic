@@ -116,7 +116,7 @@ fn fix_alpha(pixels: &mut [u8]) {
     }
 }
 
-fn bmp(width: i32, height: i32, pixels: &[u8]) -> Vec<u8> {
+pub fn bmp(width: i32, height: i32, pixels: &[u8]) -> Vec<u8> {
     const HEADERS: u32 = 14 + 108;
     let mut out = Vec::with_capacity(HEADERS as usize + pixels.len());
     out.extend(b"BM");
