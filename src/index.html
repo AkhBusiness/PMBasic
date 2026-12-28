@@ -110,6 +110,7 @@
     <button id="autoBtn" type="button" data-t>Auto correct</button>
     <button id="lightBtn" type="button" data-t>Light and color</button>
     <button id="eyeBtn" type="button" data-t>Red-eye</button>
+    <button id="drawBtn" type="button" data-t>Draw</button>
     <button id="copyBtn" type="button" data-t>Copy</button>
     <button id="pasteBtn" type="button" data-t>Paste</button>
     <button id="undoBtn" type="button" data-t>Undo</button>
@@ -138,7 +139,26 @@
     <span data-mode="light" class="slider"><label for="warmth" data-t>Warmth</label>
       <input id="warmth" type="range" min="-100" max="100" dir="ltr"><span id="warmthNow" class="muted" dir="ltr"></span></span>
     <span data-mode="redeye" data-t>Click on each red eye. Full size helps with small ones.</span>
-    <button id="undoEyeBtn" type="button" data-mode="redeye" data-t>Undo</button>
+    <span id="drawTools" class="bar" data-mode="draw">
+      <button type="button" data-tool="pencil" data-t>Pencil</button>
+      <button type="button" data-tool="marker" data-t>Marker</button>
+      <button type="button" data-tool="text" data-t>Text</button>
+      <button type="button" data-tool="eraser" data-t>Eraser</button>
+      <button type="button" data-tool="fill" data-t>Fill</button>
+      <button type="button" data-tool="picker" data-t>Pick a color</button>
+      <button type="button" data-tool="line" data-t>Line</button>
+      <button type="button" data-tool="arrow" data-t>Arrow</button>
+      <button type="button" data-tool="rectangle" data-t>Rectangle</button>
+      <button type="button" data-tool="circle" data-t>Circle</button>
+      <button type="button" data-tool="bubble" data-t>Speech bubble</button>
+    </span>
+    <span data-mode="draw" class="slider"><label for="drawColor" data-t>Color</label>
+      <input id="drawColor" type="color" list="drawColors"></span>
+    <datalist id="drawColors"><option value="#000000"></option><option value="#ffffff"></option><option value="#7f7f7f"></option><option value="#e02020"></option><option value="#ff8c00"></option><option value="#ffe600"></option><option value="#20a040"></option><option value="#00a0e0"></option><option value="#2040c0"></option><option value="#8030b0"></option></datalist>
+    <span data-mode="draw" class="slider"><label for="drawSize" data-t>Size</label>
+      <input id="drawSize" type="range" min="1" max="100" dir="ltr"></span>
+    <button id="undoHereBtn" type="button" data-mode="redeye draw" data-t>Undo</button>
+    <button id="redoHereBtn" type="button" data-mode="draw" data-t>Redo</button>
     <button id="cancelBtn" type="button" data-t>Cancel</button>
     <button id="applyBtn" type="button" class="primary">Apply</button>
   </div>
@@ -146,6 +166,8 @@
     <div id="sheet" dir="ltr">
       <img id="picture" alt="" draggable="false" crossorigin="anonymous">
       <canvas id="tryout" width="0" height="0"></canvas>
+      <canvas id="live" width="0" height="0" hidden></canvas>
+      <textarea id="typed" rows="1" spellcheck="false" data-t-aria="Text" hidden></textarea>
       <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
     </div>
     <p id="viewMessage" role="status" hidden></p>
@@ -173,6 +195,7 @@
 <script src="view.js"></script>
 <script src="correct.js"></script>
 <script src="edit.js"></script>
+<script src="draw.js"></script>
 <script src="convert.js"></script>
 </body>
 </html>

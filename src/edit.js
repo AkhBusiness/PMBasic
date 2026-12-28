@@ -3,9 +3,11 @@ const LONGEST = 16384, MOST_DOTS = 120e6 // More than this and the page runs out
 let steps = []
 let undone = []
 let edited = null // The picture after the steps, or null when there are none.
-let mode = null // The tool that is waiting for Apply: crop, rotate, resize, paste or light. Red-eye works at once.
+let base = null // The picture under the marks, when the last step is a mark.
+let mode = null // The tool in use. Crop, rotate, resize, paste and light wait for Apply.
 let box = null // The frame of crop and paste, in dots of the picture.
 let busy = false
+const atOnce = () => mode === 'redeye' || mode === 'draw' // These work without Apply.
 
 const fitsLimits = (w, h) => w >= 1 && h >= 1 && w <= LONGEST && h <= LONGEST && w * h <= MOST_DOTS
 const width = () => (edited ? edited.width : $('picture').naturalWidth)
@@ -71,17 +73,34 @@ function inParts(pen, w, h, work) {
   }
 }
 
-function show(canvas) {
-  if (edited) {
-    edited.remove()
-    edited.width = 0 // Gives the memory back now.
+// Applies a step to what there is: `now` is the picture after the steps so far, null for the original.
+// Marks are drawn on one canvas, and `base` keeps the picture under them.
+function run({ now, base }, step) {
+  const source = now ?? $('picture'), w = now ? now.width : source.naturalWidth, h = now ? now.height : source.naturalHeight
+  if (step.type !== 'mark') return { now: apply(source, w, h, step), base: null }
+  const canvas = base ? now : apply(source, w, h, { type: 'resize', w, h })
+  drawMark(canvas.getContext('2d'), step, base ?? source, w, h)
+  return { now: canvas, base: base ?? source }
+}
+
+// Gives the memory of old pictures back now, and not some time later.
+function free(old, kept) {
+  for (const canvas of [old.now, old.base]) {
+    if (!canvas || canvas === $('picture') || canvas === kept.now || canvas === kept.base) continue
+    canvas.remove()
+    canvas.width = 0
   }
-  edited = canvas
+}
+
+function show(state) {
+  free({ now: edited, base }, state)
+  ;({ now: edited, base } = state)
   $('picture').hidden = !!edited
-  if (edited) $('sheet').prepend(edited)
+  if (edited && edited.parentElement !== $('sheet')) $('sheet').prepend(edited)
+  if (base?.parentElement === $('sheet') && base !== $('picture')) base.remove()
   window.api.unsaved(!!edited)
-  // While fixing eyes, the picture stays where it is.
-  if (mode === 'redeye') measure()
+  // While drawing or fixing eyes, the picture stays where it is.
+  if (atOnce()) measure()
   else setFull(false)
   showTools()
 }
@@ -90,26 +109,36 @@ function add(step) {
   const [w, h] = step.type === 'rotate' ? turnedSize(width(), height(), step.degrees) : step.type === 'resize' ? [step.w, step.h] : [width(), height()]
   if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
   note('')
+  const state = run({ now: edited, base }, step)
   steps.push(step)
   undone = []
-  show(apply(edited ?? $('picture'), width(), height(), step))
+  show(state)
 }
 
+const canStep = () => !(mode && !atOnce()) && !busy && !drawing
+
 function undo() {
-  if (!steps.length || (mode && mode !== 'redeye') || busy) return
-  undone.push(steps.pop())
+  if (typing) return dropText()
+  if (!steps.length || !canStep()) return
+  const last = steps.pop()
+  undone.push(last)
   note('')
-  let now = null
-  for (const step of steps) {
-    const next = apply(now ?? $('picture'), now ? now.width : $('picture').naturalWidth, now ? now.height : $('picture').naturalHeight, step)
-    if (now) now.width = 0
-    now = next
+  let state = { now: null, base: null }, from = 0
+  if (last.type === 'mark') {
+    // Only the marks are drawn again, on the picture that was kept under them.
+    from = steps.findLastIndex((step) => step.type !== 'mark') + 1
+    if (base !== $('picture')) state.now = base
   }
-  show(now)
+  for (const step of steps.slice(from)) {
+    const next = run(state, step)
+    free(state, next)
+    state = next
+  }
+  show(state)
 }
 
 function redo() {
-  if (!undone.length || (mode && mode !== 'redeye') || busy) return
+  if (!undone.length || !canStep() || typing) return
   const rest = undone
   add(rest.pop())
   undone = rest
@@ -119,7 +148,7 @@ function redo() {
 function forget() {
   steps = []
   undone = []
-  if (edited) show(null)
+  if (edited) show({ now: null, base: null })
 }
 
 function showTools() {
@@ -129,12 +158,13 @@ function showTools() {
   $('undoBtn').disabled ||= !steps.length
   $('redoBtn').disabled ||= !undone.length
   $('saveBtn').disabled ||= !steps.length
-  $('undoEyeBtn').disabled = !steps.length
-  $('cancelBtn').hidden = mode === 'redeye'
-  $('applyBtn').textContent = t(mode === 'redeye' ? 'Done' : 'Apply')
+  $('undoHereBtn').disabled = !steps.length
+  $('redoHereBtn').disabled = !undone.length
+  $('cancelBtn').hidden = atOnce()
+  $('applyBtn').textContent = t(atOnce() ? 'Done' : 'Apply')
   $('tools').hidden = !!mode
   $('mode').hidden = !mode
-  for (const part of $('mode').querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode
+  for (const part of $('mode').querySelectorAll('[data-mode]')) part.hidden = !part.dataset.mode.split(' ').includes(mode)
   $('box').hidden = !box
   $('sheet').className = mode ?? ''
   $('backBtn').disabled = !!mode || busy
@@ -163,6 +193,8 @@ function enter(name) {
 }
 
 function leaveMode() {
+  stopLive()
+  endText()
   mode = box = null
   $('box').querySelector('canvas')?.remove()
   $('tryout').width = $('tryout').height = 0
@@ -200,7 +232,7 @@ function finish() {
     if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
     if (w !== width() || h !== height()) step = { type: 'resize', w, h }
   }
-  // After fixing eyes in full size, the picture fits in the window again.
+  // After working in full size, the picture fits in the window again.
   setFull(false)
   leaveMode()
   if (step) add(step)
@@ -468,7 +500,8 @@ $('resizeBtn').addEventListener('click', () => enter('resize'))
 $('autoBtn').addEventListener('click', autoCorrect)
 $('lightBtn').addEventListener('click', () => enter('light'))
 $('eyeBtn').addEventListener('click', () => enter('redeye'))
-$('undoEyeBtn').addEventListener('click', undo)
+$('undoHereBtn').addEventListener('click', undo)
+$('redoHereBtn').addEventListener('click', redo)
 for (const id of SLIDERS) {
   $(id).addEventListener('input', () => {
     if (!tryWaiting) requestAnimationFrame(tryLight)
@@ -489,7 +522,7 @@ $('newWidth').addEventListener('input', () => keepShape($('newWidth'), $('newHei
 $('newHeight').addEventListener('input', () => keepShape($('newHeight'), $('newWidth'), width() / height()))
 $('keepShape').addEventListener('change', () => keepShape($('newWidth'), $('newHeight'), height() / width()))
 
-const inText = (e) => e.target.matches?.('input[type=text]')
+const inText = (e) => e.target.matches?.('input[type=text], textarea')
 document.addEventListener('paste', (e) => {
   if ($('view').hidden || inText(e) || $('ask').open) return
   e.preventDefault()

@@ -49,7 +49,12 @@ header h1 { margin: 0; }
 #sheet > #tryout { position: absolute; inset: 0; display: none; }
 #sheet.light > #tryout { display: block; }
 #sheet.light > :not(#tryout) { visibility: hidden; }
-#sheet.redeye { cursor: crosshair; }
+#sheet.redeye, #sheet.draw { cursor: crosshair; }
+#sheet.draw[data-tool="text"] { cursor: text; }
+#sheet > #live { position: absolute; pointer-events: none; }
+#typed { position: absolute; z-index: 1; min-width: 1em; margin: 0; padding: 0; border: 0; outline: 1px dashed var(--accent); outline-offset: 3px; background: none; resize: none; overflow: hidden; white-space: pre; field-sizing: content; user-select: text; }
+#drawTools [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#drawColor { width: 48px; padding: 3px; cursor: pointer; }
 #sheet.crop, #sheet.paste { overflow: hidden; }
 #sheet.crop { cursor: crosshair; }
 #box { position: absolute; cursor: move; outline: 2px solid var(--accent); outline-offset: -2px; }

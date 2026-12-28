@@ -68,8 +68,9 @@ function measure() {
   const scale = Math.min(1, clientWidth / w, clientHeight / h)
   $('sheet').style.width = known ? `${w * (full ? 1 : scale)}px` : ''
   $('sheet').style.height = known ? `${h * (full ? 1 : scale)}px` : ''
-  $('sizeBtn').disabled = !known || (!!mode && mode !== 'redeye') || (scale === 1 && !full)
+  $('sizeBtn').disabled = !known || (!!mode && !atOnce()) || (scale === 1 && !full)
   if (mode === 'rotate') showAngle()
+  placeText()
 }
 
 $('picture').addEventListener('load', () => { measure(); showTools() })
@@ -90,10 +91,10 @@ $('sheet').addEventListener('dblclick', () => { if (!mode && !$('sizeBtn').disab
 
 // A large picture is moved by dragging it.
 $('sheet').addEventListener('pointerdown', (e) => {
-  if (full && e.button === 0) $('sheet').setPointerCapture(e.pointerId)
+  if (full && mode !== 'draw' && e.button === 0) $('sheet').setPointerCapture(e.pointerId)
 })
 $('sheet').addEventListener('pointermove', (e) => {
-  if (full && $('sheet').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
+  if (full && mode !== 'draw' && $('sheet').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
 })
 
 document.addEventListener('keydown', (e) => {
@@ -101,7 +102,7 @@ document.addEventListener('keydown', (e) => {
   // In Arabic the next picture is on the left, like its button.
   const forward = language === 'ar' ? 'ArrowLeft' : 'ArrowRight'
   if (e.key === 'Escape') {
-    if (mode === 'redeye') $('applyBtn').click()
+    if (atOnce()) $('applyBtn').click()
     else if (mode) $('cancelBtn').click()
     else close()
   } else if (!mode && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
