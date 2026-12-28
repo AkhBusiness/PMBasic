@@ -3,7 +3,7 @@ const LONGEST = 16384, MOST_DOTS = 120e6 // More than this and the page runs out
 let steps = []
 let undone = []
 let edited = null // The picture after the steps, or null when there are none.
-let mode = null // The tool that is waiting for Apply: crop, rotate, resize or paste.
+let mode = null // The tool that is waiting for Apply: crop, rotate, resize, paste or light. Red-eye works at once.
 let box = null // The frame of crop and paste, in dots of the picture.
 let busy = false
 
@@ -28,7 +28,7 @@ function turnedSize(w, h, degrees) {
 function apply(source, w, h, step) {
   const [toW, toH] = step.type === 'rotate' ? turnedSize(w, h, step.degrees) : step.type === 'crop' || step.type === 'resize' ? [step.w, step.h] : [w, h]
   const canvas = Object.assign(document.createElement('canvas'), { width: toW, height: toH })
-  const pen = canvas.getContext('2d')
+  const pen = canvas.getContext('2d', { willReadFrequently: step.type === 'light' })
   pen.imageSmoothingQuality = 'high'
   if (step.type === 'rotate') {
     // JPG has no transparency, so the new corners are white there.
@@ -46,6 +46,12 @@ function apply(source, w, h, step) {
     pen.drawImage(source, 0, 0, w, h)
   } else if (step.type === 'crop') {
     pen.drawImage(source, step.x, step.y, toW, toH, 0, 0, toW, toH)
+  } else if (step.type === 'light') {
+    pen.drawImage(source, 0, 0, w, h)
+    inParts(pen, w, h, (dots) => recolor(dots, step.tables, step.strength))
+  } else if (step.type === 'patch') {
+    pen.drawImage(source, 0, 0, w, h)
+    pen.putImageData(step.dots, step.x, step.y)
   } else if (step.type === 'resize') {
     pen.drawImage(source, 0, 0, toW, toH)
   } else {
@@ -53,6 +59,16 @@ function apply(source, w, h, step) {
     pen.drawImage(step.picture, step.x, step.y, step.w, step.h)
   }
   return canvas
+}
+
+// A few rows at a time, because all the dots of a large picture at once take too much memory.
+function inParts(pen, w, h, work) {
+  const rows = Math.max(1, Math.floor(4e6 / w))
+  for (let y = 0; y < h; y += rows) {
+    const part = pen.getImageData(0, y, w, Math.min(rows, h - y))
+    work(part.data)
+    pen.putImageData(part, 0, y)
+  }
 }
 
 function show(canvas) {
@@ -64,13 +80,15 @@ function show(canvas) {
   $('picture').hidden = !!edited
   if (edited) $('sheet').prepend(edited)
   window.api.unsaved(!!edited)
-  setFull(false)
+  // While fixing eyes, the picture stays where it is.
+  if (mode === 'redeye') measure()
+  else setFull(false)
   showTools()
 }
 
 function add(step) {
-  const [w, h] = step.type === 'rotate' ? turnedSize(width(), height(), step.degrees) : [step.w ?? width(), step.h ?? height()]
-  if (step.type !== 'paste' && !fitsLimits(w, h)) return note('The picture would become too large.', true)
+  const [w, h] = step.type === 'rotate' ? turnedSize(width(), height(), step.degrees) : step.type === 'resize' ? [step.w, step.h] : [width(), height()]
+  if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
   note('')
   steps.push(step)
   undone = []
@@ -78,7 +96,7 @@ function add(step) {
 }
 
 function undo() {
-  if (!steps.length || mode || busy) return
+  if (!steps.length || (mode && mode !== 'redeye') || busy) return
   undone.push(steps.pop())
   note('')
   let now = null
@@ -91,7 +109,7 @@ function undo() {
 }
 
 function redo() {
-  if (!undone.length || mode || busy) return
+  if (!undone.length || (mode && mode !== 'redeye') || busy) return
   const rest = undone
   add(rest.pop())
   undone = rest
@@ -111,6 +129,9 @@ function showTools() {
   $('undoBtn').disabled ||= !steps.length
   $('redoBtn').disabled ||= !undone.length
   $('saveBtn').disabled ||= !steps.length
+  $('undoEyeBtn').disabled = !steps.length
+  $('cancelBtn').hidden = mode === 'redeye'
+  $('applyBtn').textContent = t(mode === 'redeye' ? 'Done' : 'Apply')
   $('tools').hidden = !!mode
   $('mode').hidden = !mode
   for (const part of $('mode').querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== mode
@@ -133,6 +154,7 @@ function enter(name) {
     $('newWidth').value = width()
     $('newHeight').value = height()
   }
+  if (name === 'light') startLight()
   showTools()
   showBox()
   measure()
@@ -143,6 +165,8 @@ function enter(name) {
 function leaveMode() {
   mode = box = null
   $('box').querySelector('canvas')?.remove()
+  $('tryout').width = $('tryout').height = 0
+  tryDots = null
   $('sheet').style.transform = ''
   showTools()
   measure()
@@ -167,12 +191,17 @@ function finish() {
     const degrees = plainNumber($('degrees').value)
     if (!(Math.abs(degrees) <= 360)) return note('Type an angle from -360 to 360.', true)
     if (degrees % 360) step = { type: 'rotate', degrees }
-  } else {
+  } else if (mode === 'light') {
+    const wanted = sliders()
+    if (Object.values(wanted).some(Boolean)) step = lightStep(wanted)
+  } else if (mode === 'resize') {
     const w = plainNumber($('newWidth').value), h = plainNumber($('newHeight').value)
     if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) return note('Type a width and a height in pixels.', true)
     if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
     if (w !== width() || h !== height()) step = { type: 'resize', w, h }
   }
+  // After fixing eyes in full size, the picture fits in the window again.
+  setFull(false)
   leaveMode()
   if (step) add(step)
 }
@@ -190,6 +219,71 @@ function keepShape(from, to, ratio) {
   const size = plainNumber(from.value)
   if ($('keepShape').checked && size > 0) to.value = Math.max(1, Math.round(size * ratio))
 }
+
+// ---- Light, color and red eyes ----
+
+const SLIDERS = ['brightness', 'contrast', 'colors', 'warmth']
+const sliders = () => Object.fromEntries(SLIDERS.map((id) => [id, Number($(id).value)]))
+const lightStep = (wanted) => ({ type: 'light', tables: lightTables(wanted), strength: 1 + wanted.colors / 100 })
+
+// The dots of the picture, made small enough to work on quickly.
+function smallDots(longest) {
+  const scale = Math.min(1, longest / Math.max(width(), height()))
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width() * scale)), height: Math.max(1, Math.round(height() * scale)) })
+  const pen = canvas.getContext('2d', { willReadFrequently: true })
+  pen.drawImage(edited ?? $('picture'), 0, 0, canvas.width, canvas.height)
+  return pen.getImageData(0, 0, canvas.width, canvas.height)
+}
+
+function autoCorrect() {
+  const tables = autoTables(smallDots(1000).data)
+  if (tables) add({ type: 'light', tables, strength: 1 })
+  else note('There is nothing to correct.')
+}
+
+// The sliders show their work on a small copy that lies over the picture.
+let tryDots = null
+let tryWaiting = false
+function startLight() {
+  for (const id of SLIDERS) $(id).value = 0
+  tryDots = smallDots(Math.max($('stage').clientWidth, $('stage').clientHeight) * devicePixelRatio)
+  $('tryout').width = tryDots.width
+  $('tryout').height = tryDots.height
+  tryLight()
+}
+
+function tryLight() {
+  tryWaiting = false
+  if (!tryDots) return
+  const wanted = sliders()
+  for (const id of SLIDERS) $(`${id}Now`).textContent = wanted[id] > 0 ? `+${wanted[id]}` : wanted[id]
+  const { tables, strength } = lightStep(wanted)
+  const dots = new ImageData(new Uint8ClampedArray(tryDots.data), tryDots.width)
+  recolor(dots.data, tables, strength)
+  $('tryout').getContext('2d').putImageData(dots, 0, 0)
+}
+
+function fixEyeAt(e) {
+  const p = pointAt(e)
+  // As far as a finger's width on the screen, so a closer look makes it more exact.
+  const near = Math.max(4, 14 * width() / $('sheet').clientWidth)
+  const reach = Math.ceil(Math.min(near * 4, 400)), side = reach * 2 + 1
+  const x = Math.floor(p.x) - reach, y = Math.floor(p.y) - reach
+  const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side })
+  const pen = canvas.getContext('2d', { willReadFrequently: true })
+  pen.drawImage(edited ?? $('picture'), -x, -y, width(), height())
+  const dots = pen.getImageData(0, 0, side, side)
+  if (!fixRedEye(dots.data, side, Math.min(near, reach))) return note('No red eye was found here. Click on the red part.', true)
+  add({ type: 'patch', dots, x, y })
+}
+
+// A click fixes an eye. In full size, dragging still moves the picture.
+let pressed = null
+$('sheet').addEventListener('pointerdown', (e) => { pressed = mode === 'redeye' && e.button === 0 ? [e.clientX, e.clientY] : null })
+$('sheet').addEventListener('pointerup', (e) => {
+  if (pressed && mode === 'redeye' && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 5) fixEyeAt(e)
+  pressed = null
+})
 
 // ---- The frame ----
 
@@ -371,6 +465,16 @@ $('sidewaysBtn').addEventListener('click', () => add({ type: 'flip', sideways: t
 $('upsideBtn').addEventListener('click', () => add({ type: 'flip', sideways: false }))
 $('cropBtn').addEventListener('click', () => enter('crop'))
 $('resizeBtn').addEventListener('click', () => enter('resize'))
+$('autoBtn').addEventListener('click', autoCorrect)
+$('lightBtn').addEventListener('click', () => enter('light'))
+$('eyeBtn').addEventListener('click', () => enter('redeye'))
+$('undoEyeBtn').addEventListener('click', undo)
+for (const id of SLIDERS) {
+  $(id).addEventListener('input', () => {
+    if (!tryWaiting) requestAnimationFrame(tryLight)
+    tryWaiting = true
+  })
+}
 $('undoBtn').addEventListener('click', undo)
 $('redoBtn').addEventListener('click', redo)
 $('copyBtn').addEventListener('click', copy)

@@ -46,6 +46,10 @@ header h1 { margin: 0; }
 /* The sheet has the size of the picture on the screen. The frame of crop and paste lies on it. */
 #sheet { flex: none; position: relative; touch-action: none; user-select: none; }
 #sheet > img, #sheet > canvas, #box > canvas { display: block; width: 100%; height: 100%; }
+#sheet > #tryout { position: absolute; inset: 0; display: none; }
+#sheet.light > #tryout { display: block; }
+#sheet.light > :not(#tryout) { visibility: hidden; }
+#sheet.redeye { cursor: crosshair; }
 #sheet.crop, #sheet.paste { overflow: hidden; }
 #sheet.crop { cursor: crosshair; }
 #box { position: absolute; cursor: move; outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -63,6 +67,9 @@ header h1 { margin: 0; }
 .bar label { margin: 0; }
 .bar input { flex: none; width: 72px; }
 #angle { width: 260px; padding: 0; accent-color: var(--accent); }
+.slider { display: flex; align-items: center; gap: 8px; }
+.slider input { width: 84px; padding: 0; accent-color: var(--accent); }
+.slider .muted { min-width: 32px; font-variant-numeric: tabular-nums; }
 #keepShape { width: 18px; height: 18px; accent-color: var(--accent); }
 #boxSize { min-width: 90px; font-variant-numeric: tabular-nums; }
 #note { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }

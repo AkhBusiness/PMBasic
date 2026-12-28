@@ -107,6 +107,9 @@
     <button id="upsideBtn" type="button" data-t>Flip upside down</button>
     <button id="cropBtn" type="button" data-t>Crop</button>
     <button id="resizeBtn" type="button" data-t>Resize</button>
+    <button id="autoBtn" type="button" data-t>Auto correct</button>
+    <button id="lightBtn" type="button" data-t>Light and color</button>
+    <button id="eyeBtn" type="button" data-t>Red-eye</button>
     <button id="copyBtn" type="button" data-t>Copy</button>
     <button id="pasteBtn" type="button" data-t>Paste</button>
     <button id="undoBtn" type="button" data-t>Undo</button>
@@ -126,12 +129,23 @@
       <label for="newHeight" data-t>Height</label>
       <input id="newHeight" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off">
       <input id="keepShape" type="checkbox" checked><label for="keepShape" data-t>Keep the shape</label></span>
+    <span data-mode="light" class="slider"><label for="brightness" data-t>Brightness</label>
+      <input id="brightness" type="range" min="-100" max="100" dir="ltr"><span id="brightnessNow" class="muted" dir="ltr"></span></span>
+    <span data-mode="light" class="slider"><label for="contrast" data-t>Contrast</label>
+      <input id="contrast" type="range" min="-100" max="100" dir="ltr"><span id="contrastNow" class="muted" dir="ltr"></span></span>
+    <span data-mode="light" class="slider"><label for="colors" data-t>Color strength</label>
+      <input id="colors" type="range" min="-100" max="100" dir="ltr"><span id="colorsNow" class="muted" dir="ltr"></span></span>
+    <span data-mode="light" class="slider"><label for="warmth" data-t>Warmth</label>
+      <input id="warmth" type="range" min="-100" max="100" dir="ltr"><span id="warmthNow" class="muted" dir="ltr"></span></span>
+    <span data-mode="redeye" data-t>Click on each red eye. Full size helps with small ones.</span>
+    <button id="undoEyeBtn" type="button" data-mode="redeye" data-t>Undo</button>
     <button id="cancelBtn" type="button" data-t>Cancel</button>
-    <button id="applyBtn" type="button" class="primary" data-t>Apply</button>
+    <button id="applyBtn" type="button" class="primary">Apply</button>
   </div>
   <div id="stage">
     <div id="sheet" dir="ltr">
       <img id="picture" alt="" draggable="false" crossorigin="anonymous">
+      <canvas id="tryout" width="0" height="0"></canvas>
       <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
     </div>
     <p id="viewMessage" role="status" hidden></p>
@@ -157,6 +171,7 @@
 <script src="strings.js"></script>
 <script src="app.js"></script>
 <script src="view.js"></script>
+<script src="correct.js"></script>
 <script src="edit.js"></script>
 <script src="convert.js"></script>
 </body>

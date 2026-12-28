@@ -9,6 +9,7 @@ Browse, edit and convert pictures, on Windows. In English and Arabic. More tools
 - Shows the pictures of a folder as previews
 - Shows a picture in the window or in full size, with next and previous
 - Rotates by any angle, flips, crops and resizes, with undo and redo
+- Corrects light and color by itself or with sliders, and removes red eyes
 - Copies a picture or a part of it, and pastes another picture onto it
 - Saves edits as a new file, so the original never changes
 - Converts many pictures at once to JPG, PNG, WebP, TIFF, BMP or GIF

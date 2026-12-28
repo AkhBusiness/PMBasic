@@ -68,7 +68,7 @@ function measure() {
   const scale = Math.min(1, clientWidth / w, clientHeight / h)
   $('sheet').style.width = known ? `${w * (full ? 1 : scale)}px` : ''
   $('sheet').style.height = known ? `${h * (full ? 1 : scale)}px` : ''
-  $('sizeBtn').disabled = !known || !!mode || (scale === 1 && !full)
+  $('sizeBtn').disabled = !known || (!!mode && mode !== 'redeye') || (scale === 1 && !full)
   if (mode === 'rotate') showAngle()
 }
 
@@ -86,7 +86,7 @@ $('backBtn').addEventListener('click', close)
 $('previousBtn').addEventListener('click', () => step(-1))
 $('nextBtn').addEventListener('click', () => step(1))
 $('sizeBtn').addEventListener('click', () => setFull(!full))
-$('sheet').addEventListener('dblclick', () => { if (!$('sizeBtn').disabled) setFull(!full) })
+$('sheet').addEventListener('dblclick', () => { if (!mode && !$('sizeBtn').disabled) setFull(!full) })
 
 // A large picture is moved by dragging it.
 $('sheet').addEventListener('pointerdown', (e) => {
@@ -101,7 +101,8 @@ document.addEventListener('keydown', (e) => {
   // In Arabic the next picture is on the left, like its button.
   const forward = language === 'ar' ? 'ArrowLeft' : 'ArrowRight'
   if (e.key === 'Escape') {
-    if (mode) $('cancelBtn').click()
+    if (mode === 'redeye') $('applyBtn').click()
+    else if (mode) $('cancelBtn').click()
     else close()
   } else if (!mode && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault()
