@@ -2,6 +2,7 @@
 
 mod convert;
 mod preview;
+mod rename;
 
 use convert::{Summary, Wanted};
 use percent_encoding::percent_decode_str;
@@ -138,8 +139,16 @@ fn save(request: Request, app: AppHandle) -> Result<PathBuf, &'static str> {
     if !["jpg", "png", "webp"].contains(&end) || !is_picture(&original) || !app.asset_protocol_scope().is_allowed(&original) {
         return Err(FAILED);
     }
-    let name = format!("{} - edited", original.file_stem().unwrap_or_default().to_string_lossy());
-    write_new(original.parent().ok_or(FAILED)?, &name, end, bytes).map_err(|e| match e.kind() {
+    let name = original.file_stem().unwrap_or_default().to_string_lossy();
+    let folder = original.parent().ok_or(FAILED)?;
+    // One edited picture goes next to the original, and many into a folder of their own.
+    let made = if request.headers().contains_key("together") {
+        let folder = folder.join("Edited");
+        fs::create_dir_all(&folder).and_then(|()| write_new(&folder, &name, end, bytes))
+    } else {
+        write_new(folder, &format!("{name} - edited"), end, bytes)
+    };
+    made.map_err(|e| match e.kind() {
         io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "PMBasic may not save in this folder.",
         io::ErrorKind::StorageFull => "The disk is full.",
         io::ErrorKind::NotFound => "The folder was deleted or moved.",
@@ -158,6 +167,25 @@ fn convert(files: Vec<PathBuf>, wanted: Wanted, folder: PathBuf, app: AppHandle,
     Ok(convert::all(&files, &wanted, &folder, &shared.stop, |done| {
         let _ = app.emit("progress", done);
     }))
+}
+
+/// Gives pictures of the open folder new names, all or none. Returns their new paths.
+#[tauri::command(async)]
+fn rename_files(files: Vec<(PathBuf, String)>, app: AppHandle) -> Result<Vec<PathBuf>, &'static str> {
+    const FAILED: &str = "The pictures could not be renamed. All names are as before.";
+    let pairs: Vec<_> = files.into_iter().map(|(from, name)| { let to = from.with_file_name(&name); (from, to, name) }).collect();
+    if !pairs.iter().all(|(from, to, name)| rename::allowed(name) && is_picture(from) && is_picture(to) && app.asset_protocol_scope().is_allowed(from)) {
+        return Err(FAILED);
+    }
+    let pairs: Vec<_> = pairs.into_iter().map(|(from, to, _)| (from, to)).collect();
+    rename::all(&pairs).map_err(|e| match (e.kind(), e.raw_os_error()) {
+        (io::ErrorKind::AlreadyExists, _) => "There is already a file with one of these names.",
+        // Open in another program.
+        (_, Some(32 | 33)) => "One of the pictures is in use by another program. All names are as before.",
+        (io::ErrorKind::PermissionDenied, _) => "PMBasic may not rename files in this folder.",
+        _ => FAILED,
+    })?;
+    Ok(pairs.into_iter().map(|(_, to)| to).collect())
 }
 
 #[tauri::command]
@@ -228,7 +256,7 @@ fn main() {
                 }
             });
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, stop, unsaved, quit])
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, stop, unsaved, quit])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
 }

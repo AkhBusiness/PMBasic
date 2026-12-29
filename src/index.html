@@ -22,6 +22,9 @@
     <button id="noneBtn" type="button" data-t>Choose none</button>
     <span id="chosen" class="muted" role="status"></span>
     <button id="convertBtn" type="button" class="primary" data-t>Convert or make smaller</button>
+    <button id="togetherBtn" type="button" data-t>Edit together</button>
+    <button id="renameBtn" type="button" data-t>Rename</button>
+    <button id="unrenameBtn" type="button" data-t hidden>Undo renaming</button>
   </div>
   <p id="message" role="status" hidden></p>
   <ul id="items"></ul>
@@ -32,6 +35,7 @@
     <button id="convertBackBtn" type="button" data-t>Back</button>
     <h2 id="convertTitle"></h2>
   </div>
+  <div id="options">
   <div id="choices">
     <div>
       <label for="format" data-t>Convert to</label>
@@ -74,6 +78,7 @@
     <span class="muted" data-t>Saving to</span>
     <p id="saveTo" dir="ltr"></p>
     <button id="saveToBtn" type="button" data-t>Change</button>
+  </div>
   </div>
   <div>
     <button id="startBtn" type="button" class="primary" data-t>Convert</button>
@@ -179,6 +184,27 @@
   </div>
 </main>
 
+<dialog id="renameBox">
+  <form id="renameForm">
+    <h2 id="renameTitle"></h2>
+    <div class="row">
+      <div class="grow">
+        <label for="newName" data-t>New name</label>
+        <div class="row"><input id="newName" type="text" maxlength="150" dir="auto" autocomplete="off" spellcheck="false"></div>
+      </div>
+      <div>
+        <label for="firstNumber" data-t>First number</label>
+        <div class="row"><input id="firstNumber" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off"></div>
+      </div>
+    </div>
+    <ul id="newNames"></ul>
+    <p id="renameError" class="error" role="status"></p>
+    <div class="row">
+      <button id="renameStart" class="primary" data-t>Rename</button>
+      <button id="renameCancel" type="button" data-t>Cancel</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="ask">
   <form method="dialog">
     <p data-t>Save your edits as a copy?</p>
@@ -197,5 +223,6 @@
 <script src="edit.js"></script>
 <script src="draw.js"></script>
 <script src="convert.js"></script>
+<script src="many.js"></script>
 </body>
 </html>

@@ -1,22 +1,29 @@
-// The third screen: converts the chosen pictures.
+// The third screen: converts the chosen pictures. It also shows the work of editing many together.
 let folder = '' // Where the new files go.
-let converting = false
+let job = 'convert' // Or 'edit'.
+let working = false
+let stopAsked = false
 let total = 0
 
 const megabytes = (bytes) => (bytes < 1e6 ? Math.ceil(bytes / 1e4) / 100 : Math.round(bytes / 1e5) / 10)
 
 function openConvert() {
+  folder = `${here.path.replace(/\\$/, '')}\\Converted`
+  openWork('convert', 'Convert pictures: {n}', chosen.size)
+}
+
+function openWork(name, title, n) {
+  job = name
   $('home').hidden = true
   $('convert').hidden = false
-  $('convertTitle').textContent = t('Convert pictures: {n}', { n: chosen.size })
-  folder = `${here.path.replace(/\\$/, '')}\\Converted`
+  $('convertTitle').textContent = t(title, { n })
   $('result').hidden = $('bar').hidden = true
   sayConvert('')
   showConvert()
 }
 
 function closeConvert() {
-  if (converting) return
+  if (working) return
   $('convert').hidden = true
   $('home').hidden = false
 }
@@ -27,14 +34,15 @@ function sayConvert(text) {
 }
 
 function showConvert() {
+  $('options').hidden = job === 'edit'
   $('saveTo').textContent = $('saveTo').title = folder
   // The other formats keep every dot as it is, so there is no quality to choose.
   $('qualityRow').hidden = !['', 'jpg', 'webp'].includes($('format').value)
   $('fitHint').hidden = !$('fit').value.trim()
-  for (const el of $('convert').querySelectorAll('button, select, input')) el.disabled = converting
+  for (const el of $('convert').querySelectorAll('button, select, input')) el.disabled = working
   $('stopBtn').disabled = false
-  $('stopBtn').hidden = !converting
-  $('startBtn').hidden = converting
+  $('stopBtn').hidden = !working
+  $('startBtn').hidden = working || job === 'edit'
 }
 
 async function convertAll() {
@@ -51,19 +59,28 @@ async function convertAll() {
     side: Number($('side').value) || null,
     limit: fit && Math.floor(fit * 1e6)
   }
-  converting = true
-  total = files.length
+  startWork(files.length)
+  const { value, error } = await window.api.convert(files, wanted, folder)
+  endWork()
+  if (error) return sayConvert(error)
+  showResult(value)
+}
+
+function startWork(n) {
+  working = true
+  stopAsked = false
+  total = n
   $('result').hidden = true
   $('bar').hidden = false
   $('done').max = total
   showProgress(0)
   showConvert()
-  const { value, error } = await window.api.convert(files, wanted, folder)
-  converting = false
+}
+
+function endWork() {
+  working = false
   $('bar').hidden = true
   showConvert()
-  if (error) return sayConvert(error)
-  showResult(value)
 }
 
 function showProgress(n) {
@@ -72,8 +89,8 @@ function showProgress(n) {
 }
 
 function showResult({ made, before, after, failed, notes, stopped }) {
-  $('resultTitle').textContent = t(stopped ? 'Stopped. Converted: {n} of {total}' : 'Converted: {n} of {total}', { n: made, total })
-  $('sizes').textContent = made ? t('{before} MB before, {after} MB now', { before: megabytes(before), after: megabytes(after) }) : ''
+  $('resultTitle').textContent = t(job === 'edit' ? 'Edited: {n} of {total}' : 'Converted: {n} of {total}', { n: made, total }) + (stopped ? ` (${t('stopped')})` : '')
+  $('sizes').textContent = made && job === 'convert' ? t('{before} MB before, {after} MB now', { before: megabytes(before), after: megabytes(after) }) : ''
   $('showBtn').hidden = !made
   $('remarks').replaceChildren(...[[failed, 'error'], [notes, 'muted']].flatMap(([list, look]) => list.map(({ name, text }) => {
     const item = document.createElement('li')
@@ -85,12 +102,12 @@ function showResult({ made, before, after, failed, notes, stopped }) {
   $('result').scrollIntoView({ block: 'nearest' })
 }
 
-window.api.onProgress((n) => { if (converting) showProgress(n) })
+window.api.onProgress((n) => { if (working) showProgress(n) })
 
 $('convertBtn').addEventListener('click', openConvert)
 $('convertBackBtn').addEventListener('click', closeConvert)
 $('startBtn').addEventListener('click', convertAll)
-$('stopBtn').addEventListener('click', () => { $('stopBtn').disabled = true; window.api.stop() })
+$('stopBtn').addEventListener('click', () => { $('stopBtn').disabled = true; stopAsked = true; window.api.stop() })
 $('format').addEventListener('change', showConvert)
 $('fit').addEventListener('input', showConvert)
 $('saveToBtn').addEventListener('click', async () => {

@@ -14,8 +14,8 @@ const width = () => (edited ? edited.width : $('picture').naturalWidth)
 const height = () => (edited ? edited.height : $('picture').naturalHeight)
 
 // What the copy is saved as. The page can write only these, so GIF and BMP become PNG.
-function saveType() {
-  const end = here.pictures[at].name.split('.').pop().toLowerCase()
+function saveType(name = here.pictures[at].name) {
+  const end = name.split('.').pop().toLowerCase()
   return ['jpg', 'jpeg', 'jfif'].includes(end) ? ['jpg', 'image/jpeg'] : end === 'webp' ? ['webp', 'image/webp'] : ['png', 'image/png']
 }
 
@@ -34,7 +34,7 @@ function apply(source, w, h, step) {
   pen.imageSmoothingQuality = 'high'
   if (step.type === 'rotate') {
     // JPG has no transparency, so the new corners are white there.
-    if (saveType()[0] === 'jpg') {
+    if (step.white) {
       pen.fillStyle = '#fff'
       pen.fillRect(0, 0, toW, toH)
     }
@@ -75,8 +75,8 @@ function inParts(pen, w, h, work) {
 
 // Applies a step to what there is: `now` is the picture after the steps so far, null for the original.
 // Marks are drawn on one canvas, and `base` keeps the picture under them.
-function run({ now, base }, step) {
-  const source = now ?? $('picture'), w = now ? now.width : source.naturalWidth, h = now ? now.height : source.naturalHeight
+function run({ now, base }, step, original = $('picture')) {
+  const source = now ?? original, w = now ? now.width : source.naturalWidth, h = now ? now.height : source.naturalHeight
   if (step.type !== 'mark') return { now: apply(source, w, h, step), base: null }
   const canvas = base ? now : apply(source, w, h, { type: 'resize', w, h })
   drawMark(canvas.getContext('2d'), step, base ?? source, w, h)
@@ -109,6 +109,8 @@ function add(step) {
   const [w, h] = step.type === 'rotate' ? turnedSize(width(), height(), step.degrees) : step.type === 'resize' ? [step.w, step.h] : [width(), height()]
   if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
   note('')
+  step.of = [width(), height()]
+  if (step.type === 'rotate') step.white = saveType()[0] === 'jpg'
   const state = run({ now: edited, base }, step)
   steps.push(step)
   undone = []
@@ -158,6 +160,13 @@ function showTools() {
   $('undoBtn').disabled ||= !steps.length
   $('redoBtn').disabled ||= !undone.length
   $('saveBtn').disabled ||= !steps.length
+  // These are about one picture only.
+  for (const id of ['eyeBtn', 'drawBtn', 'pasteBtn']) {
+    $(id).hidden = !!many
+    $(id).disabled ||= !!many
+  }
+  $('saveBtn').textContent = many ? t('Save {n} copies', { n: many.length }) : t('Save a copy')
+  $('steps').hidden = !!many
   $('undoHereBtn').disabled = !steps.length
   $('redoHereBtn').disabled = !undone.length
   $('cancelBtn').hidden = atOnce()
@@ -230,7 +239,7 @@ function finish() {
     const w = plainNumber($('newWidth').value), h = plainNumber($('newHeight').value)
     if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) return note('Type a width and a height in pixels.', true)
     if (!fitsLimits(w, h)) return note('The picture would become too large.', true)
-    if (w !== width() || h !== height()) step = { type: 'resize', w, h }
+    if (w !== width() || h !== height()) step = { type: 'resize', w, h, keep: $('keepShape').checked }
   }
   // After working in full size, the picture fits in the window again.
   setFull(false)
@@ -259,17 +268,17 @@ const sliders = () => Object.fromEntries(SLIDERS.map((id) => [id, Number($(id).v
 const lightStep = (wanted) => ({ type: 'light', tables: lightTables(wanted), strength: 1 + wanted.colors / 100 })
 
 // The dots of the picture, made small enough to work on quickly.
-function smallDots(longest) {
-  const scale = Math.min(1, longest / Math.max(width(), height()))
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width() * scale)), height: Math.max(1, Math.round(height() * scale)) })
+function smallDots(longest, source = edited ?? $('picture'), w = width(), h = height()) {
+  const scale = Math.min(1, longest / Math.max(w, h))
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) })
   const pen = canvas.getContext('2d', { willReadFrequently: true })
-  pen.drawImage(edited ?? $('picture'), 0, 0, canvas.width, canvas.height)
+  pen.drawImage(source, 0, 0, canvas.width, canvas.height)
   return pen.getImageData(0, 0, canvas.width, canvas.height)
 }
 
 function autoCorrect() {
   const tables = autoTables(smallDots(1000).data)
-  if (tables) add({ type: 'light', tables, strength: 1 })
+  if (tables) add({ type: 'light', tables, strength: 1, auto: true })
   else note('There is nothing to correct.')
 }
 
@@ -465,6 +474,7 @@ async function save() {
 }
 
 async function saveAndShow() {
+  if (many) return editAll()
   const path = await save()
   if (!path) return
   const index = here.pictures.findIndex((p) => p.path === path)
@@ -480,6 +490,10 @@ async function mayLeave() {
   $('ask').returnValue = ''
   $('ask').showModal()
   await new Promise((done) => $('ask').addEventListener('close', done, { once: true }))
+  if ($('ask').returnValue === 'save' && many) {
+    editAll()
+    return false
+  }
   if ($('ask').returnValue === 'save') return !!(await save())
   if ($('ask').returnValue !== 'drop') return false
   forget()

@@ -24,6 +24,7 @@ header h1 { margin: 0; }
 #convert { display: flex; flex-direction: column; gap: 16px; }
 #convert h2 { margin: 0; }
 #convert > * { flex: none; }
+#options { display: flex; flex-direction: column; gap: 16px; }
 #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #fitHint { margin-top: -8px; font-size: 13px; }
 #saveTo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -79,9 +80,19 @@ header h1 { margin: 0; }
 #boxSize { min-width: 90px; font-variant-numeric: tabular-nums; }
 #note { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 #note.error { color: var(--error); }
-#ask { padding: 20px 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
-#ask::backdrop { background: rgb(0 0 0 / .5); }
+#ask, #renameBox { padding: 20px 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+#ask::backdrop, #renameBox::backdrop { background: rgb(0 0 0 / .5); }
 #ask p { margin-bottom: 16px; font-weight: 600; }
+#renameForm { width: 460px; display: flex; flex-direction: column; gap: 14px; }
+#renameForm h2 { margin: 0; }
+#renameForm .grow { flex: 1; }
+#firstNumber { width: 110px; }
+#newNames { list-style: none; min-height: 66px; margin: 0; padding: 0; font-size: 13px; }
+#newNames li { display: grid; grid-template-columns: 1fr 24px 1fr; padding: 6px 0; border-top: 1px solid var(--line); }
+#newNames span { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[dir="rtl"] #newNames span { text-align: right; }
+[dir="rtl"] #newNames span:nth-child(2) { transform: scaleX(-1); }
+#renameError { min-height: 20px; font-size: 13px; color: var(--error); }
 #viewMessage { padding: 16px; color: var(--error); }
 #steps { justify-content: center; }
 #place { min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }

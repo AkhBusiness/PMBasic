@@ -26,7 +26,7 @@ async function openFolder(folder) {
   if (mine !== asked) return // Another folder was opened meanwhile.
   if (error) return say(error, true)
   chosen.clear()
-  lastTicked = null
+  lastTicked = renamed = null
   showFolder(value)
   $('home').scrollTop = 0
 }
@@ -88,6 +88,9 @@ function showChosen() {
   $('choosing').hidden = !here.pictures.length
   $('chosen').textContent = t('Chosen: {n}', { n: chosen.size })
   $('noneBtn').disabled = $('convertBtn').disabled = !chosen.size
+  $('renameBtn').disabled = !chosen.size
+  $('togetherBtn').disabled = chosen.size < 2
+  $('unrenameBtn').hidden = !renamed
   $('allBtn').disabled = chosen.size === here.pictures.length
   document.querySelectorAll('.tick').forEach((tick, i) => {
     tick.checked = chosen.has(here.pictures[i].path)

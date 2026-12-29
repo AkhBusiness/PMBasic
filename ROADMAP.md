@@ -9,7 +9,7 @@ A simple app to browse, edit and convert pictures. Fixes in between raise the la
 | 0.2.0 | Convert to JPG, PNG, WebP, TIFF, BMP or GIF and make smaller, many at once. Opens TIFF | Done |
 | 0.3.0 | Auto correct, brightness, contrast, color, red-eye | Done |
 | 0.4.0 | Draw: pencil, marker, text, eraser, fill, color picker, and line, arrow, rectangle, circle and speech bubble | Done |
-| 0.5.0 | The same edits on many pictures, rename many | Planned |
+| 0.5.0 | The same edits on many pictures, rename many | Built, waiting for the owner's test |
 | 0.6.0 | More formats: iPhone HEIC, AVIF, ICO | Planned |
 | 0.7.0 | Print, watermark, notice about new versions | Planned |
 | 1.0.0 | First public release, once all of the above work | Planned |

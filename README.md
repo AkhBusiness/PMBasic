@@ -13,6 +13,7 @@ Browse, edit and convert pictures, on Windows. In English and Arabic. More tools
 - Draws with a pencil, marker, text, eraser, fill, color picker, lines, arrows and shapes
 - Copies a picture or a part of it, and pastes another picture onto it
 - Saves edits as a new file, so the original never changes
+- Makes the same edits on many pictures at once, and renames many
 - Converts many pictures at once to JPG, PNG, WebP, TIFF, BMP or GIF
 - Makes many pictures smaller at once: by quality, by size in pixels, or to fit in a number of MB
 - Opens JPG, PNG, WebP, GIF, BMP and TIFF

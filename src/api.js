@@ -6,13 +6,18 @@ const call = (name, args, options) => invoke(name, args, options).then(
   (e) => ({ error: String(e) })
 )
 
+// After renaming, a path can lead to another picture, and the page must not show the one it remembers.
+let renames = 0
+const fresh = (url) => (renames ? `${url}?${renames}` : url)
+
 window.api = {
   open: (folder) => call('open', { folder }),
   chooseFolder: (now) => call('choose_folder', { now }),
   language: () => call('language'),
   setLanguage: (value) => call('set_language', { value }),
-  // The new file goes next to the original.
-  save: (bytes, original, end) => call('save', bytes, { headers: { original: encodeURIComponent(original), end } }),
+  // The new file goes next to the original, or with `together` into the folder Edited there.
+  save: (bytes, original, end, together) => call('save', bytes, { headers: { original: encodeURIComponent(original), end, ...(together && { together: '1' }) } }),
+  rename: (files) => { renames++; return call('rename_files', { files }) },
   convert: (files, wanted, folder) => call('convert', { files, wanted, folder }),
   stop: () => call('stop'),
   onProgress: (fn) => listen('progress', (e) => fn(e.payload)),
@@ -21,6 +26,6 @@ window.api = {
   onClosing: (fn) => listen('closing', fn),
   quit: () => call('quit'),
   // The page cannot show TIFF, so the app turns it into something it can.
-  picture: (path) => convertFileSrc(path, /\.tiff?$/i.test(path) ? 'tiff' : 'asset'),
-  preview: (path) => convertFileSrc(path, 'preview')
+  picture: (path) => fresh(convertFileSrc(path, /\.tiff?$/i.test(path) ? 'tiff' : 'asset')),
+  preview: (path) => fresh(convertFileSrc(path, 'preview'))
 }
