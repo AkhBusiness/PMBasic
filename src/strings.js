@@ -127,6 +127,7 @@ const ARABIC = {
   'This size is too small for this picture. Choose a larger one.': 'هذا الحجم صغير جدًا لهذه الصورة. اختر حجمًا أكبر.',
   'This file has several pages or moves, so it can only be converted to another format.': 'هذا الملف متحرك أو فيه عدة صفحات، فلا يمكن إلا تحويله إلى صيغة أخرى.',
   'Only the first picture of this file was kept.': 'بقيت الصورة الأولى فقط من هذا الملف.',
+  'HEIC and AVIF can only be opened, so the copy is a JPG or WebP.': 'يمكن فتح HEIC وAVIF فقط، لذلك حُفظت النسخة بصيغة JPG أو WebP.',
   'This picture is too large for this format.': 'هذه الصورة كبيرة جدًا لهذه الصيغة.',
   'The file was deleted or moved.': 'حُذف الملف أو نُقل.',
   'PMBasic may not read this file.': 'لا يُسمح لـ PMBasic بقراءة هذا الملف.',

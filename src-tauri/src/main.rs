@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod convert;
+mod heif;
 mod preview;
 mod rename;
 
@@ -44,7 +45,7 @@ struct Listing {
     pictures: Vec<Entry>,
 }
 
-const KNOWN: [&str; 9] = ["jpg", "jpeg", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff"];
+const KNOWN: [&str; 14] = ["jpg", "jpeg", "jfif", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "hif", "avif", "ico"];
 
 fn is_picture(file: &Path) -> bool {
     file.extension().and_then(|e| e.to_str()).is_some_and(|e| KNOWN.contains(&e.to_ascii_lowercase().as_str()))
@@ -239,8 +240,8 @@ fn main() {
                 answer(None);
             }
         })
-        // TIFF for the page, which cannot open it itself.
-        .register_asynchronous_uri_scheme_protocol("tiff", |context, request, responder| {
+        // TIFF, HEIC and ICO for the page, which cannot open them itself, or not at their best size.
+        .register_asynchronous_uri_scheme_protocol("opened", |context, request, responder| {
             let file = percent_decode_str(request.uri().path().trim_start_matches('/')).decode_utf8_lossy().into_owned();
             let file = PathBuf::from(file);
             let allowed = is_picture(&file) && context.app_handle().asset_protocol_scope().is_allowed(&file);

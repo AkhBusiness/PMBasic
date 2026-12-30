@@ -1,14 +1,15 @@
 //! Converts pictures and makes them smaller. The result is always a new file.
-use crate::write_new;
+use crate::{heif, write_new};
 use image::{
     codecs::{
         gif::{GifDecoder, GifEncoder, Repeat},
+        ico::{IcoEncoder, IcoFrame},
         png::{CompressionType, FilterType as PngFilter, PngDecoder, PngEncoder},
         webp::WebPDecoder,
     },
     imageops::FilterType,
     metadata::Orientation,
-    AnimationDecoder, DynamicImage, Frame, ImageDecoder, ImageFormat, ImageReader, Rgba, Rgba32FImage,
+    AnimationDecoder, DynamicImage, ExtendedColorType, Frame, ImageDecoder, ImageFormat, ImageReader, Rgba, Rgba32FImage, RgbaImage,
 };
 use jpeg_encoder::{ColorType as JpegColor, Encoder as JpegEncoder, SamplingFactor};
 use serde::{Deserialize, Serialize};
@@ -36,10 +37,14 @@ const STOPPED: Failure = "Stopped.";
 const TOO_SMALL: Failure = "This size is too small for this picture. Choose a larger one.";
 const SEVERAL: Failure = "This file has several pages or moves, so it can only be converted to another format.";
 const FIRST_ONLY: Failure = "Only the first picture of this file was kept.";
+const OTHER_KIND: Failure = "HEIC and AVIF can only be opened, so the copy is a JPG or WebP.";
+
+/// Stands for HEIC and AVIF here. They have a reader of their own.
+const HEIF: ImageFormat = ImageFormat::Avif;
 
 #[derive(Deserialize)]
 pub struct Wanted {
-    /// jpg, png, webp, tiff, bmp or gif. Without one, every picture keeps its own.
+    /// jpg, png, webp, tiff, bmp, gif or ico. Without one, every picture keeps its own.
     format: Option<String>,
     /// For JPG and WebP, 1 to 100.
     quality: u8,
@@ -117,19 +122,31 @@ fn one(file: &Path, wanted: &Wanted, folder: &Path, stop: &AtomicBool) -> Result
         _ => "PMBasic may not read this file.",
     })?;
     // By what is inside, because some files have the wrong ending.
-    let from = image::guess_format(&original).map_err(|_| DAMAGED)?;
-    let to = match wanted.format.as_deref() {
+    let from = format_of(&original).ok_or(DAMAGED)?;
+    let mut to = match wanted.format.as_deref() {
         None => from,
         Some(name) => ImageFormat::from_extension(name).ok_or(FAILED)?,
     };
-    let (width, height) = ImageReader::with_format(Cursor::new(&original), from).into_dimensions().map_err(|_| DAMAGED)?;
+    let about = if from == HEIF { Some(heif::info(&original).ok_or(DAMAGED)?) } else { None };
+    let (width, height) = match &about {
+        Some(about) => (about.width, about.height),
+        None => ImageReader::with_format(Cursor::new(&original), from).into_dimensions().map_err(|_| DAMAGED)?,
+    };
     let shrinks = wanted.side.is_some_and(|side| width.max(height) > side);
     let small_enough = wanted.limit.is_none_or(|limit| original.len() as u64 <= limit);
     // The file as it is would already do.
     let may_stay = to == from && !shrinks && small_enough;
-    let several = has_several(&original, from);
+    let several = about.as_ref().map_or_else(|| has_several(&original, from), |about| about.several);
+    let mut note = (several && to != from).then_some(FIRST_ONLY);
+    if to == HEIF && !may_stay {
+        // AVIF may be see-through, which JPG cannot be.
+        to = if about.is_some_and(|about| about.avif) { ImageFormat::WebP } else { ImageFormat::Jpeg };
+        note = Some(OTHER_KIND);
+    }
 
-    let made = if to == from && several && from != ImageFormat::Gif {
+    let made = if to == HEIF {
+        None
+    } else if to == from && several && from != ImageFormat::Gif {
         if !may_stay {
             return Err(SEVERAL);
         }
@@ -163,10 +180,11 @@ fn one(file: &Path, wanted: &Wanted, folder: &Path, stop: &AtomicBool) -> Result
         return Err(STOPPED);
     }
 
-    let own = file.extension().and_then(|e| e.to_str()).filter(|e| ImageFormat::from_extension(e) == Some(to) || (to == ImageFormat::Jpeg && e.eq_ignore_ascii_case("jfif")));
+    let own = file.extension().and_then(|e| e.to_str()).filter(|e| (to == HEIF && heif::is_ending(e)) || ImageFormat::from_extension(e) == Some(to) || (to == ImageFormat::Jpeg && e.eq_ignore_ascii_case("jfif")));
     let end = own.unwrap_or(match to {
         ImageFormat::Jpeg => "jpg",
         ImageFormat::Tiff => "tif",
+        HEIF => "heic",
         other => other.extensions_str()[0],
     });
     write_new(folder, &file.file_stem().unwrap_or_default().to_string_lossy(), end, &bytes).map_err(|e| match e.kind() {
@@ -174,7 +192,7 @@ fn one(file: &Path, wanted: &Wanted, folder: &Path, stop: &AtomicBool) -> Result
         io::ErrorKind::PermissionDenied => "PMBasic may not save in this folder.",
         _ => "The picture could not be saved.",
     })?;
-    Ok(Made { before: original.len() as u64, after: bytes.len() as u64, note: (several && to != from).then_some(FIRST_ONLY) })
+    Ok(Made { before: original.len() as u64, after: bytes.len() as u64, note })
 }
 
 /// Makes the picture with the wanted quality, and when that is above the limit, first with a lower quality
@@ -226,7 +244,18 @@ struct About {
     exif: Option<Vec<u8>>,
 }
 
+fn format_of(bytes: &[u8]) -> Option<ImageFormat> {
+    if heif::is_heif(bytes) { Some(HEIF) } else { image::guess_format(bytes).ok() }
+}
+
 fn read(bytes: &[u8], format: ImageFormat) -> Result<(DynamicImage, About), Failure> {
+    if format == HEIF {
+        let mut exif = heif::exif(bytes);
+        if let Some(exif) = &mut exif {
+            let _ = Orientation::remove_from_exif_chunk(exif);
+        }
+        return Ok((heif::read(bytes).ok_or(DAMAGED)?, About { icc: None, exif }));
+    }
     let mut decoder = ImageReader::with_format(Cursor::new(bytes), format).into_decoder().map_err(|_| DAMAGED)?;
     let icc = if format == ImageFormat::Tiff {
         // The decoder above misses it, because of its own limits.
@@ -245,14 +274,11 @@ fn read(bytes: &[u8], format: ImageFormat) -> Result<(DynamicImage, About), Fail
     Ok((picture, About { icc, exif }))
 }
 
-/// A TIFF as a BMP, because the page cannot show TIFF.
+/// A picture as a BMP, for formats that the page cannot show.
 pub fn for_page(file: &Path) -> Option<Vec<u8>> {
     let bytes = fs::read(file).ok()?;
-    let (picture, _) = catch_unwind(|| read(&bytes, image::guess_format(&bytes).ok()?).ok()).ok()??;
-    let mut pixels = picture.into_rgba8();
-    let (width, height) = pixels.dimensions();
-    pixels.pixels_mut().for_each(|p| p.0.swap(0, 2));
-    Some(crate::preview::bmp(width as i32, height as i32, &pixels))
+    let (picture, _) = catch_unwind(|| read(&bytes, format_of(&bytes)?).ok()).ok()??;
+    Some(crate::preview::bmp_of(picture.into_rgba8()))
 }
 
 /// More than one page, or moving.
@@ -417,9 +443,28 @@ fn write(picture: &DynamicImage, about: &About, format: ImageFormat, quality: u8
             }
             GifEncoder::new_with_speed(&mut out, 10).encode_frame(Frame::new(picture.to_rgba8())).map_err(|_| FAILED)?
         }
+        ImageFormat::Ico => {
+            let frames = icon(picture).into_iter().map(|p| IcoFrame::as_png(&p, p.width(), p.height(), ExtendedColorType::Rgba8)).collect::<Result<Vec<_>, _>>();
+            IcoEncoder::new(&mut out).encode_images(&frames.map_err(|_| FAILED)?).map_err(|_| FAILED)?;
+        }
         _ => return Err(FAILED),
     }
     Ok(out)
+}
+
+/// The sizes that Windows uses for icons, up to the size of the picture. Icons are square, so the rest is see-through.
+fn icon(picture: &DynamicImage) -> Vec<RgbaImage> {
+    let longest = |p: &DynamicImage| p.width().max(p.height());
+    let small = if longest(picture) > 256 { resize(picture, 256.0 / f64::from(longest(picture))) } else { picture.clone() };
+    let sizes = [256, 128, 64, 48, 32, 24, 16].into_iter().filter(|side| *side == 16 || *side <= longest(&small));
+    sizes
+        .map(|side| {
+            let part = resize(&small, (f64::from(side) / f64::from(longest(&small))).min(1.0)).into_rgba8();
+            let mut whole = RgbaImage::new(side, side);
+            image::imageops::replace(&mut whole, &part, i64::from(side - part.width()) / 2, i64::from(side - part.height()) / 2);
+            whole
+        })
+        .collect()
 }
 
 /// Adds the color profile and the photo's details to a WebP file.
@@ -458,7 +503,7 @@ fn webp_with(made: &[u8], width: u32, height: u32, icc: Option<&[u8]>, exif: Opt
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::{Delay, RgbImage, RgbaImage};
+    use image::{Delay, RgbImage};
 
     struct Place(PathBuf);
     impl Place {
@@ -614,6 +659,95 @@ mod tests {
         assert_eq!(place.run(&file, &Wanted { side: Some(4), ..wanted(None) }).err(), Some(SEVERAL));
         assert_eq!(place.run(&file, &wanted(None)).unwrap().0.after, pages.len() as u64);
         assert_eq!(place.run(&file, &wanted(Some("jpg"))).unwrap().0.note, Some(FIRST_ONLY));
+    }
+
+    #[test]
+    fn icons() {
+        let place = Place::new("icon");
+        let file = place.put("a.png", &write(&photo(300, 150), &About::default(), ImageFormat::Png, 80).unwrap());
+        let (_, path) = place.run(&file, &wanted(Some("ico"))).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!((path.extension().unwrap().to_str(), bytes[4]), (Some("ico"), 7));
+        let made = image::load_from_memory(&bytes).unwrap().to_rgba8();
+        assert_eq!((made.dimensions(), made[(5, 5)][3]), ((256, 256), 0));
+        assert!(made[(20, 128)][0] > 170 && made[(230, 128)][2] > 170);
+        let file = place.put("b.ico", &bytes);
+        let made = image::open(place.run(&file, &wanted(Some("jpg"))).unwrap().1).unwrap().to_rgb8();
+        assert!(made.dimensions() == (256, 256) && made[(5, 5)].0.iter().all(|c| *c > 245));
+        assert_eq!(fs::read(place.run(&file, &wanted(None)).unwrap().1).unwrap(), bytes);
+        // A small and thin one is not made larger.
+        assert_eq!(icon(&photo(10, 1)).iter().map(|p| p.width()).collect::<Vec<_>>(), [16]);
+    }
+
+    /// A HEIC of 4 tiles, made with x265 and turned by its file: red on top, blue at the bottom.
+    const HEIC: &[u8] = include_bytes!("../test/turned.heic");
+    const AVIF: &[u8] = include_bytes!("../test/half-clear.avif");
+
+    #[test]
+    fn photos_of_phones() {
+        let place = Place::new("heic");
+        let file = place.put("IMG_1.HEIC", HEIC);
+        for to in ["jpg", "png", "webp", "tiff", "bmp", "gif", "ico"] {
+            let (made, path) = place.run(&file, &wanted(Some(to))).unwrap_or_else(|e| panic!("{to}: {e}"));
+            let bytes = fs::read(path).unwrap();
+            let kind = image::guess_format(&bytes).unwrap();
+            let picture = read(&bytes, kind).unwrap().0.to_rgb8();
+            assert_eq!(made.note, None);
+            if to == "ico" {
+                continue;
+            }
+            assert_eq!(picture.dimensions(), (400, 600), "{to}");
+            assert!(picture[(200, 20)][0] > 200 && picture[(200, 20)][2] < 60 && picture[(200, 580)][2] > 200, "{to}: {:?}", picture[(200, 20)]);
+            if ["jpg", "png", "webp"].contains(&to) {
+                let mut decoder = ImageReader::with_format(Cursor::new(&bytes), kind).into_decoder().unwrap();
+                assert_eq!(decoder.orientation().unwrap(), Orientation::NoTransforms, "{to}");
+                assert!(decoder.exif_metadata().unwrap().unwrap().windows(5).any(|w| w == b"Apple"), "{to}");
+            }
+        }
+        // The same format: as it is when that will do, and otherwise a JPG.
+        let (made, path) = place.run(&file, &wanted(None)).unwrap();
+        assert_eq!((made.note, path.file_name().unwrap().to_str(), fs::read(&path).unwrap() == HEIC), (None, Some("IMG_1.HEIC"), true));
+        let (made, path) = place.run(&file, &Wanted { side: Some(300), ..wanted(None) }).unwrap();
+        assert_eq!((made.note, path.file_name().unwrap().to_str(), image::image_dimensions(&path).unwrap()), (Some(OTHER_KIND), Some("IMG_1.jpg"), (200, 300)));
+        // Some phones name a JPG like this.
+        let file = place.put("b.heic", &write(&photo(20, 20), &About::default(), ImageFormat::Jpeg, 80).unwrap());
+        assert_eq!(place.run(&file, &wanted(None)).unwrap().1.file_name().unwrap(), "b.jpg");
+    }
+
+    #[test]
+    fn avif() {
+        let place = Place::new("avif");
+        let file = place.put("a.avif", AVIF);
+        let made = image::open(place.run(&file, &wanted(Some("png"))).unwrap().1).unwrap().to_rgba8();
+        assert_eq!((made.dimensions(), made[(10, 50)][3]), ((200, 100), 0));
+        assert!(made[(180, 50)][1] > 200 && made[(180, 50)][3] == 255);
+        let (made, path) = place.run(&file, &Wanted { side: Some(100), ..wanted(None) }).unwrap();
+        assert_eq!((made.note, path.file_name().unwrap().to_str()), (Some(OTHER_KIND), Some("a.webp")));
+        assert_eq!(image::open(path).unwrap().to_rgba8()[(5, 25)][3], 0);
+    }
+
+    #[test]
+    fn damaged_phone_photos_only_fail() {
+        let place = Place::new("broken");
+        let mut seed = 5usize;
+        for (name, good) in [("a.heic", HEIC), ("a.avif", AVIF)] {
+            for cut in [10, 40, 300, good.len() / 2, good.len() - 9] {
+                let _ = place.run(&place.put(name, &good[..cut]), &wanted(Some("jpg")));
+            }
+            for _ in 0..150 {
+                let mut bad = good.to_vec();
+                for _ in 0..6 {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    let at = (seed >> 24) % if seed & 1024 == 0 { 1500.min(bad.len()) } else { bad.len() };
+                    bad[at] = (seed >> 16) as u8;
+                }
+                let file = place.put(name, &bad);
+                // It may work, or say so. It may not close the app.
+                let _ = all(&[file], &wanted(Some("jpg")), &place.0.join("out"), &AtomicBool::new(false), |_| {});
+                let _ = heif::preview(&bad, 320);
+            }
+        }
+        assert_eq!(place.run(&place.put("b.heic", &HEIC[..300]), &wanted(Some("jpg"))).err(), Some(DAMAGED));
     }
 
     #[test]

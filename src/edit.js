@@ -13,10 +13,11 @@ const fitsLimits = (w, h) => w >= 1 && h >= 1 && w <= LONGEST && h <= LONGEST &&
 const width = () => (edited ? edited.width : $('picture').naturalWidth)
 const height = () => (edited ? edited.height : $('picture').naturalHeight)
 
-// What the copy is saved as. The page can write only these, so GIF and BMP become PNG.
+// What the copy is saved as. The page can write only these, so photos of phones become JPG,
+// AVIF becomes WebP, and the rest PNG.
 function saveType(name = here.pictures[at].name) {
   const end = name.split('.').pop().toLowerCase()
-  return ['jpg', 'jpeg', 'jfif'].includes(end) ? ['jpg', 'image/jpeg'] : end === 'webp' ? ['webp', 'image/webp'] : ['png', 'image/png']
+  return ['jpg', 'jpeg', 'jfif', 'heic', 'heif', 'hif'].includes(end) ? ['jpg', 'image/jpeg'] : ['webp', 'avif'].includes(end) ? ['webp', 'image/webp'] : ['png', 'image/png']
 }
 
 // ---- The steps ----

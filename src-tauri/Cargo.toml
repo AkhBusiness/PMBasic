@@ -1,6 +1,6 @@
 [package]
 name = "pmbasic"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 publish = false
 
@@ -8,7 +8,9 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }
+# Young and changing fast, so this exact version was tested. Only reading.
+heifer = { version = "=1.12.1", default-features = false, features = ["heic", "avif"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp", "ico"] }
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 percent-encoding = "2"
 pmm-common = { path = "../common/rust" }
@@ -28,6 +30,8 @@ panic = "unwind"
 strip = true
 
 # The app is made for a small size, but the code that works on pictures for speed.
+[profile.release.package.heifer-hevc-dec]
+opt-level = 3
 [profile.release.package.image]
 opt-level = 3
 [profile.release.package.image-webp]

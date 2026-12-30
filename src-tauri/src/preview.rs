@@ -1,4 +1,7 @@
 //! Small previews, made by Windows. It keeps them, so a folder opens fast the second time.
+//! HEIC and AVIF are made here, because not every Windows can read them.
+use crate::heif;
+use image::RgbaImage;
 use std::{
     ffi::c_void,
     mem::size_of,
@@ -47,7 +50,7 @@ impl Previews {
                         }
                     };
                     drop(jobs);
-                    answer(make(&file).ok());
+                    answer(own(&file).or_else(|| make(&file).ok()));
                 }
             });
         }
@@ -58,6 +61,11 @@ impl Previews {
         self.0.jobs.lock().unwrap().push((file, answer));
         self.0.more.notify_one();
     }
+}
+
+fn own(file: &Path) -> Option<Vec<u8>> {
+    file.extension().and_then(|e| e.to_str()).filter(|e| heif::is_ending(e))?;
+    heif::preview(&std::fs::read(file).ok()?, SIDE as u32).map(bmp_of)
 }
 
 /// The preview as a BMP file.
@@ -116,7 +124,12 @@ fn fix_alpha(pixels: &mut [u8]) {
     }
 }
 
-pub fn bmp(width: i32, height: i32, pixels: &[u8]) -> Vec<u8> {
+pub fn bmp_of(mut picture: RgbaImage) -> Vec<u8> {
+    picture.pixels_mut().for_each(|p| p.0.swap(0, 2));
+    bmp(picture.width() as i32, picture.height() as i32, &picture)
+}
+
+fn bmp(width: i32, height: i32, pixels: &[u8]) -> Vec<u8> {
     const HEADERS: u32 = 14 + 108;
     let mut out = Vec::with_capacity(HEADERS as usize + pixels.len());
     out.extend(b"BM");

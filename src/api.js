@@ -25,7 +25,7 @@ window.api = {
   unsaved: (value) => call('unsaved', { value }),
   onClosing: (fn) => listen('closing', fn),
   quit: () => call('quit'),
-  // The page cannot show TIFF, so the app turns it into something it can.
-  picture: (path) => fresh(convertFileSrc(path, /\.tiff?$/i.test(path) ? 'tiff' : 'asset')),
+  // The page cannot show some formats, so the app turns them into something it can.
+  picture: (path) => fresh(convertFileSrc(path, /\.(tiff?|hei[cf]|hif|ico)$/i.test(path) ? 'opened' : 'asset')),
   preview: (path) => fresh(convertFileSrc(path, 'preview'))
 }

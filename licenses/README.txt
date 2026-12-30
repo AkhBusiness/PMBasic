@@ -8,6 +8,10 @@ libwebp, by Google
   https://chromium.googlesource.com/webm/libwebp
   License: BSD, see libwebp.txt.
 
+heifer, for reading HEIC and AVIF
+  https://github.com/HarpeLm/Heifer
+  License: MIT or Apache 2.0.
+
 image, tiff, jpeg-encoder and webp, for reading and writing pictures
   https://github.com/image-rs, https://github.com/vstroebel/jpeg-encoder
   and https://github.com/jaredforth/webp

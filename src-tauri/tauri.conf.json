@@ -7,7 +7,7 @@
     "withGlobalTauri": true,
     "windows": [{ "create": false, "title": "PMBasic", "width": 1000, "height": 720, "minWidth": 520, "minHeight": 480 }],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost http://tiff.localhost",
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' http://asset.localhost http://preview.localhost http://opened.localhost",
       "assetProtocol": { "enable": true, "scope": [] }
     }
   },
