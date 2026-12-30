@@ -281,6 +281,21 @@ pub fn for_page(file: &Path) -> Option<Vec<u8>> {
     Some(crate::preview::bmp_of(picture.into_rgba8()))
 }
 
+/// A picture as a JPG for printing, with no more dots than can be seen on paper.
+pub fn for_paper(file: &Path) -> Option<Vec<u8>> {
+    // The long side of A4 with 300 dots per inch.
+    const LONGEST: f64 = 3508.0;
+    let bytes = fs::read(file).ok()?;
+    catch_unwind(|| {
+        let (picture, about) = read(&bytes, format_of(&bytes)?).ok()?;
+        let scale = LONGEST / f64::from(picture.width().max(picture.height()));
+        // For one only a little larger, making it smaller takes longer than it saves.
+        let picture = if scale < 0.7 { resize(&picture, scale) } else { picture };
+        write(&picture, &About { exif: None, ..about }, ImageFormat::Jpeg, 92).ok()
+    })
+    .ok()?
+}
+
 /// More than one page, or moving.
 fn has_several(bytes: &[u8], format: ImageFormat) -> bool {
     let data = Cursor::new(bytes);
@@ -659,6 +674,20 @@ mod tests {
         assert_eq!(place.run(&file, &Wanted { side: Some(4), ..wanted(None) }).err(), Some(SEVERAL));
         assert_eq!(place.run(&file, &wanted(None)).unwrap().0.after, pages.len() as u64);
         assert_eq!(place.run(&file, &wanted(Some("jpg"))).unwrap().0.note, Some(FIRST_ONLY));
+    }
+
+    #[test]
+    fn for_printing() {
+        let place = Place::new("paper");
+        let about = About { icc: Some(profile()), exif: Some(turned_exif()) };
+        let made = for_paper(&place.put("a.jpg", &write(&photo(6000, 1500), &about, ImageFormat::Jpeg, 80).unwrap())).unwrap();
+        let mut decoder = ImageReader::with_format(Cursor::new(&made), ImageFormat::Jpeg).into_decoder().unwrap();
+        assert_eq!((decoder.dimensions(), decoder.icc_profile().unwrap()), ((877, 3508), Some(profile())));
+        let clear = RgbaImage::from_pixel(30, 20, Rgba([0, 0, 0, 0]));
+        let made = for_paper(&place.put("b.png", &write(&clear.into(), &About::default(), ImageFormat::Png, 80).unwrap())).unwrap();
+        let made = image::load_from_memory(&made).unwrap().to_rgb8();
+        assert!(made.dimensions() == (30, 20) && made[(9, 9)].0.iter().all(|c| *c > 250));
+        assert!(for_paper(&place.put("c.heic", &HEIC[..300])).is_none());
     }
 
     #[test]

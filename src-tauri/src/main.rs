@@ -23,6 +23,10 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindowBuilder,
 };
 use tauri_plugin_dialog::DialogExt;
+use windows::{
+    core::{w, PCWSTR},
+    Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+};
 
 struct Shared {
     settings: Settings,
@@ -204,6 +208,20 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
+#[tauri::command]
+fn version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+/// Opens the download page in the browser.
+#[tauri::command(async)]
+fn open_release() -> Result<(), &'static str> {
+    let page = w!("https://github.com/AkhBusiness/PMBasic/releases/latest");
+    let answer = unsafe { ShellExecuteW(None, w!("open"), page, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    // Windows says it this way: 32 or less is an error.
+    if answer.0 as usize > 32 { Ok(()) } else { Err("Could not open the download page.") }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -241,15 +259,21 @@ fn main() {
             }
         })
         // TIFF, HEIC and ICO for the page, which cannot open them itself, or not at their best size.
+        // With "paper" at the end, any picture as it is needed for printing.
         .register_asynchronous_uri_scheme_protocol("opened", |context, request, responder| {
             let file = percent_decode_str(request.uri().path().trim_start_matches('/')).decode_utf8_lossy().into_owned();
             let file = PathBuf::from(file);
             let allowed = is_picture(&file) && context.app_handle().asset_protocol_scope().is_allowed(&file);
+            let paper = request.uri().query().is_some_and(|q| q.starts_with("paper"));
             std::thread::spawn(move || {
-                let made = if allowed { convert::for_page(&file) } else { None };
+                let made = match (allowed, paper) {
+                    (false, _) => None,
+                    (_, true) => convert::for_paper(&file),
+                    _ => convert::for_page(&file),
+                };
                 let response = Response::builder()
                     .status(if made.is_some() { 200 } else { 404 })
-                    .header("Content-Type", "image/bmp")
+                    .header("Content-Type", if paper { "image/jpeg" } else { "image/bmp" })
                     // Without this, an edited picture could not be saved.
                     .header("Access-Control-Allow-Origin", "*");
                 if let Ok(response) = response.body(made.unwrap_or_default()) {
@@ -257,7 +281,7 @@ fn main() {
                 }
             });
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, stop, unsaved, quit])
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, stop, unsaved, quit, version, open_release])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
 }

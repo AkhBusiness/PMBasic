@@ -74,6 +74,7 @@ function measure() {
   $('sizeBtn').disabled = !known || (!!mode && !atOnce()) || (scale === 1 && !full)
   if (mode === 'rotate') showAngle()
   placeText()
+  showWatermark()
 }
 
 $('picture').addEventListener('load', () => { measure(); showTools() })

@@ -12,6 +12,11 @@
     <h1 class="row"><img src="common/icon.svg" alt="" width="32" height="32">PMBasic</h1>
     <select id="language" aria-label="Language / اللغة"><option value="ar">العربية</option><option value="en">English</option></select>
   </header>
+  <div id="news" class="row" hidden>
+    <span id="newsText" role="status"></span>
+    <button id="getBtn" type="button" class="primary" data-t>Download</button>
+    <button id="laterBtn" type="button" data-t>Later</button>
+  </div>
   <div class="row">
     <button id="upBtn" type="button" data-t>Up</button>
     <p id="path" dir="ltr"></p>
@@ -23,6 +28,7 @@
     <span id="chosen" class="muted" role="status"></span>
     <button id="convertBtn" type="button" class="primary" data-t>Convert or make smaller</button>
     <button id="togetherBtn" type="button" data-t>Edit together</button>
+    <button id="printChosenBtn" type="button" data-t>Print</button>
     <button id="renameBtn" type="button" data-t>Rename</button>
     <button id="unrenameBtn" type="button" data-t hidden>Undo renaming</button>
   </div>
@@ -117,8 +123,10 @@
     <button id="lightBtn" type="button" data-t>Light and color</button>
     <button id="eyeBtn" type="button" data-t>Red-eye</button>
     <button id="drawBtn" type="button" data-t>Draw</button>
+    <button id="markBtn" type="button" data-t>Watermark</button>
     <button id="copyBtn" type="button" data-t>Copy</button>
     <button id="pasteBtn" type="button" data-t>Paste</button>
+    <button id="printBtn" type="button" data-t>Print</button>
     <button id="undoBtn" type="button" data-t>Undo</button>
     <button id="redoBtn" type="button" data-t>Redo</button>
     <button id="saveBtn" type="button" class="primary" data-t>Save a copy</button>
@@ -163,6 +171,28 @@
     <datalist id="drawColors"><option value="#000000"></option><option value="#ffffff"></option><option value="#7f7f7f"></option><option value="#e02020"></option><option value="#ff8c00"></option><option value="#ffe600"></option><option value="#20a040"></option><option value="#00a0e0"></option><option value="#2040c0"></option><option value="#8030b0"></option></datalist>
     <span data-mode="draw" class="slider"><label for="drawSize" data-t>Size</label>
       <input id="drawSize" type="range" min="1" max="100" dir="ltr"></span>
+    <span data-mode="watermark" class="bar">
+      <select id="stampKind" data-t-aria="Watermark"><option value="text" data-t>Text</option><option value="picture" data-t>Picture</option></select>
+      <input id="stampText" type="text" maxlength="100" dir="auto" autocomplete="off" spellcheck="false" data-t-placeholder="Type the text" data-t-aria="Text">
+      <button id="stampPictureBtn" type="button" data-t hidden>Choose a picture</button>
+      <span id="stampColorRow" class="slider"><label for="stampColor" data-t>Color</label>
+        <input id="stampColor" type="color" value="#ffffff" list="drawColors"></span>
+      <span class="slider"><label for="stampPlace" data-t>Place</label>
+        <select id="stampPlace">
+          <option value="bottom right" data-t>Bottom right</option>
+          <option value="bottom center" data-t>Bottom</option>
+          <option value="bottom left" data-t>Bottom left</option>
+          <option value="middle center" data-t>Middle</option>
+          <option value="top right" data-t>Top right</option>
+          <option value="top center" data-t>Top</option>
+          <option value="top left" data-t>Top left</option>
+          <option value="all" data-t>All over</option>
+        </select></span>
+      <span class="slider"><label for="stampSize" data-t>Size</label>
+        <input id="stampSize" type="range" min="5" max="100" value="25" dir="ltr"></span>
+      <span class="slider"><label for="stampStrength" data-t>Strength</label>
+        <input id="stampStrength" type="range" min="5" max="100" value="60" dir="ltr"></span>
+    </span>
     <button id="undoHereBtn" type="button" data-mode="redeye draw" data-t>Undo</button>
     <button id="redoHereBtn" type="button" data-mode="draw" data-t>Redo</button>
     <button id="cancelBtn" type="button" data-t>Cancel</button>
@@ -184,6 +214,8 @@
     <button id="nextBtn" type="button" data-t>Next</button>
   </div>
 </main>
+
+<div id="paper"></div>
 
 <dialog id="renameBox">
   <form id="renameForm">
@@ -225,5 +257,7 @@
 <script src="draw.js"></script>
 <script src="convert.js"></script>
 <script src="many.js"></script>
+<script src="watermark.js"></script>
+<script src="print.js"></script>
 </body>
 </html>

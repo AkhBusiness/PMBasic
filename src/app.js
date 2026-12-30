@@ -88,7 +88,7 @@ function showChosen() {
   $('choosing').hidden = !here.pictures.length
   $('chosen').textContent = t('Chosen: {n}', { n: chosen.size })
   $('noneBtn').disabled = $('convertBtn').disabled = !chosen.size
-  $('renameBtn').disabled = !chosen.size
+  $('renameBtn').disabled = $('printChosenBtn').disabled = !chosen.size
   $('togetherBtn').disabled = chosen.size < 2
   $('unrenameBtn').hidden = !renamed
   $('allBtn').disabled = chosen.size === here.pictures.length
@@ -119,8 +119,40 @@ function setLanguage(code) {
   language = $('language').value = code
   translatePage()
   if (here) showChosen()
+  showNews()
   say(...message)
 }
+
+// ---- New versions ----
+
+let newer = null
+function showNews() {
+  $('news').hidden = !newer
+  $('newsText').textContent = newer ? t('PMBasic {version} is available.', { version: newer }) : ''
+}
+
+function isNewer(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number))
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
+  return false
+}
+
+// Says nothing when it does not work: being offline is no reason to bother anyone.
+async function checkVersion() {
+  try {
+    const { value: current } = await window.api.version()
+    const r = await fetch('https://api.github.com/repos/AkhBusiness/PMBasic/releases/latest', { cache: 'no-store' })
+    const latest = r.ok && /^v?(\d+\.\d+\.\d+)$/.exec((await r.json()).tag_name)?.[1]
+    if (latest && isNewer(latest, current)) newer = latest
+  } catch { return }
+  showNews()
+}
+
+$('getBtn').addEventListener('click', async () => {
+  const { error } = await window.api.openRelease()
+  if (error) say(error, true)
+})
+$('laterBtn').addEventListener('click', () => { newer = null; showNews() })
 
 $('allBtn').addEventListener('click', () => { here.pictures.forEach((p) => chosen.add(p.path)); showChosen() })
 $('noneBtn').addEventListener('click', () => { chosen.clear(); showChosen() })
@@ -140,5 +172,6 @@ async function start() {
   setLanguage(known ?? (navigator.language.startsWith('ar') ? 'ar' : 'en'))
   $('upBtn').disabled = true
   openFolder()
+  checkVersion()
 }
 start()

@@ -1,6 +1,6 @@
 // The third screen: converts the chosen pictures. It also shows the work of editing many together.
 let folder = '' // Where the new files go.
-let job = 'convert' // Or 'edit'.
+let job = 'convert' // Or 'edit' or 'print'.
 let working = false
 let stopAsked = false
 let total = 0
@@ -34,7 +34,7 @@ function sayConvert(text) {
 }
 
 function showConvert() {
-  $('options').hidden = job === 'edit'
+  $('options').hidden = job !== 'convert'
   $('saveTo').textContent = $('saveTo').title = folder
   // The other formats keep every dot as it is, so there is no quality to choose.
   $('qualityRow').hidden = !['', 'jpg', 'webp'].includes($('format').value)
@@ -42,7 +42,7 @@ function showConvert() {
   for (const el of $('convert').querySelectorAll('button, select, input')) el.disabled = working
   $('stopBtn').disabled = false
   $('stopBtn').hidden = !working
-  $('startBtn').hidden = working || job === 'edit'
+  $('startBtn').hidden = working || job !== 'convert'
 }
 
 async function convertAll() {
@@ -89,9 +89,9 @@ function showProgress(n) {
 }
 
 function showResult({ made, before, after, failed, notes, stopped }) {
-  $('resultTitle').textContent = t(job === 'edit' ? 'Edited: {n} of {total}' : 'Converted: {n} of {total}', { n: made, total }) + (stopped ? ` (${t('stopped')})` : '')
+  $('resultTitle').textContent = t({ convert: 'Converted: {n} of {total}', edit: 'Edited: {n} of {total}', print: 'Ready to print: {n} of {total}' }[job], { n: made, total }) + (stopped ? ` (${t('stopped')})` : '')
   $('sizes').textContent = made && job === 'convert' ? t('{before} MB before, {after} MB now', { before: megabytes(before), after: megabytes(after) }) : ''
-  $('showBtn').hidden = !made
+  $('showBtn').hidden = !made || job === 'print'
   $('remarks').replaceChildren(...[[failed, 'error'], [notes, 'muted']].flatMap(([list, look]) => list.map(({ name, text }) => {
     const item = document.createElement('li')
     const label = Object.assign(document.createElement('strong'), { textContent: name, dir: 'auto' })

@@ -17,6 +17,9 @@ Browse, edit and convert pictures, on Windows. In English and Arabic. More tools
 - Converts many pictures at once to JPG, PNG, WebP, TIFF, BMP, GIF or ICO
 - Makes many pictures smaller at once: by quality, by size in pixels, or to fit in a number of MB
 - Opens JPG, PNG, WebP, GIF, BMP, TIFF, ICO, AVIF and HEIC, the photos of iPhones
+- Puts a watermark on pictures: a text or your logo, on one or on many at once
+- Prints one picture, or many with each on its own page
+- Says when there is a new version. For that, it asks GitHub for the newest version number when it opens.
 - Follows the light or dark theme of Windows
 
 PMBasic uses [Tauri](https://github.com/tauri-apps/tauri).

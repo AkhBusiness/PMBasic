@@ -48,7 +48,7 @@ header h1 { margin: 0; }
 #sheet { flex: none; position: relative; touch-action: none; user-select: none; }
 #sheet > img, #sheet > canvas, #box > canvas { display: block; width: 100%; height: 100%; }
 #sheet > #tryout { position: absolute; inset: 0; display: none; }
-#sheet.light > #tryout { display: block; }
+#sheet.light > #tryout, #sheet.watermark > #tryout { display: block; }
 #sheet.light > :not(#tryout) { visibility: hidden; }
 #sheet.redeye, #sheet.draw { cursor: crosshair; }
 #sheet.draw[data-tool="text"] { cursor: text; }
@@ -96,3 +96,22 @@ header h1 { margin: 0; }
 #viewMessage { padding: 16px; color: var(--error); }
 #steps { justify-content: center; }
 #place { min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }
+
+#news { margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); }
+#newsText { flex: 1; }
+.bar select { flex: none; height: 32px; padding: 0 8px; }
+#stampText { width: 200px; }
+#stampColor { width: 48px; padding: 3px; cursor: pointer; }
+
+#paper { display: none; }
+@media print {
+  /* Only the pictures go on paper, not the window. */
+  :root { color-scheme: light; }
+  body:has(#paper > *) { display: block; height: auto; background: #fff; }
+  body:has(#paper > *) > :not(#paper) { display: none; }
+  #paper { display: block; }
+  #paper div { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; padding: 10mm; overflow: hidden; break-inside: avoid; }
+  #paper div + div { break-before: page; }
+  #paper img { flex: none; width: 100%; height: 100%; object-fit: contain; }
+  #paper .turned img { width: calc(100vh - 20mm); height: calc(100vw - 20mm); rotate: 90deg; }
+}

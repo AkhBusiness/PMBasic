@@ -57,6 +57,9 @@ function apply(source, w, h, step) {
     pen.putImageData(step.dots, step.x, step.y)
   } else if (step.type === 'resize') {
     pen.drawImage(source, 0, 0, toW, toH)
+  } else if (step.type === 'watermark') {
+    pen.drawImage(source, 0, 0, w, h)
+    drawWatermark(pen, step, w, h)
   } else {
     pen.drawImage(source, 0, 0, w, h)
     pen.drawImage(step.picture, step.x, step.y, step.w, step.h)
@@ -162,7 +165,7 @@ function showTools() {
   $('redoBtn').disabled ||= !undone.length
   $('saveBtn').disabled ||= !steps.length
   // These are about one picture only.
-  for (const id of ['eyeBtn', 'drawBtn', 'pasteBtn']) {
+  for (const id of ['eyeBtn', 'drawBtn', 'pasteBtn', 'printBtn']) {
     $(id).hidden = !!many
     $(id).disabled ||= !!many
   }
@@ -233,6 +236,9 @@ function finish() {
     const degrees = plainNumber($('degrees').value)
     if (!(Math.abs(degrees) <= 360)) return note('Type an angle from -360 to 360.', true)
     if (degrees % 360) step = { type: 'rotate', degrees }
+  } else if (mode === 'watermark') {
+    step = watermarkStep()
+    if (!step) return note($('stampKind').value === 'picture' ? 'Choose a picture first.' : 'Type the text first.', true)
   } else if (mode === 'light') {
     const wanted = sliders()
     if (Object.values(wanted).some(Boolean)) step = lightStep(wanted)

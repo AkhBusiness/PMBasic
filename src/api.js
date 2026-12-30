@@ -25,7 +25,11 @@ window.api = {
   unsaved: (value) => call('unsaved', { value }),
   onClosing: (fn) => listen('closing', fn),
   quit: () => call('quit'),
+  version: () => call('version'),
+  openRelease: () => call('open_release'),
   // The page cannot show some formats, so the app turns them into something it can.
   picture: (path) => fresh(convertFileSrc(path, /\.(tiff?|hei[cf]|hif|ico)$/i.test(path) ? 'opened' : 'asset')),
+  // For printing: as a JPG, and not larger than paper needs.
+  paper: (path) => `${convertFileSrc(path, 'opened')}?paper${renames}`,
   preview: (path) => fresh(convertFileSrc(path, 'preview'))
 }
