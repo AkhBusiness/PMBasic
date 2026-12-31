@@ -1,6 +1,6 @@
 {
   "name": "pmbasic",
-  "version": "1.0.0",
+  "version": "0.8.0",
   "description": "Browse, edit and convert pictures, on Windows",
   "private": true,
   "scripts": {
