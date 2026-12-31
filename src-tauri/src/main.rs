@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod background;
 mod convert;
 mod details;
 mod heif;
@@ -17,7 +18,10 @@ use std::{
     io::{self, Write},
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
 };
 use tauri::{
     http::Response,
@@ -35,6 +39,10 @@ struct Shared {
     previews: Previews,
     unsaved: AtomicBool,
     stop: AtomicBool,
+    /// New pictures that were made here. There is no original to keep, so Save may write over them.
+    fresh: Mutex<Vec<PathBuf>>,
+    /// The file that was chosen in the window of Save as.
+    target: Mutex<Option<PathBuf>>,
 }
 
 #[derive(Serialize)]
@@ -140,15 +148,118 @@ fn write_new(folder: &Path, name: &str, end: &str, bytes: &[u8]) -> io::Result<P
     unreachable!()
 }
 
+/// Puts the whole file in place at once, so that the old one is never lost halfway.
+fn write_over(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = path.parent().ok_or(io::ErrorKind::NotFound)?;
+    let half = write_new(folder, &format!("~{}", path.file_stem().unwrap_or_default().to_string_lossy()), "tmp", bytes)?;
+    fs::rename(&half, path).inspect_err(|_| {
+        let _ = fs::remove_file(&half);
+    })
+}
+
+const FAILED: &str = "The picture could not be saved.";
+
+fn why(e: io::Error) -> &'static str {
+    match e.kind() {
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "PMBasic may not save in this folder.",
+        io::ErrorKind::StorageFull => "The disk is full.",
+        io::ErrorKind::NotFound => "The folder was deleted or moved.",
+        _ => FAILED,
+    }
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+}
+
+/// Makes an empty white picture to draw on.
 #[tauri::command(async)]
-fn save(request: Request, app: AppHandle) -> Result<PathBuf, &'static str> {
-    const FAILED: &str = "The picture could not be saved.";
+fn new_picture(folder: PathBuf, name: String, app: AppHandle, shared: State<Shared>) -> Result<PathBuf, &'static str> {
+    if !rename::allowed(&name) || !app.asset_protocol_scope().is_allowed(folder.join("a.png")) {
+        return Err(FAILED);
+    }
+    let made = write_new(&folder, &name, "png", &convert::empty(1280, 720)?).map_err(why)?;
+    shared.fresh.lock().unwrap().push(made.clone());
+    Ok(made)
+}
+
+/// The file to write and its kind, for the name that was typed.
+fn check_target(mut path: PathBuf, original: &Path, usual: &str, may_replace: bool) -> Result<(PathBuf, String), &'static str> {
+    let end = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).filter(|e| convert::can_write(e));
+    let end = match end {
+        Some(end) => end,
+        None => {
+            // Windows did not ask about this name, so it must not replace anything.
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            path.set_file_name(format!("{name}.{usual}"));
+            if path.exists() {
+                return Err("There is already a file with this name.");
+            }
+            usual.into()
+        }
+    };
+    if same_file(&path, original) && !may_replace {
+        return Err("Choose another name. The original stays as it is.");
+    }
+    Ok((path, end))
+}
+
+fn write_target(path: &Path, bytes: &[u8]) -> Result<(), &'static str> {
+    let end = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    let made = convert::from_page(bytes, &end)?;
+    write_over(path, made.as_deref().unwrap_or(bytes)).map_err(why)
+}
+
+/// Asks where to save. Gives the kind of file that was chosen, or nothing. `kinds` are names and endings, the usual one first.
+#[tauri::command(async)]
+fn choose_target(original: PathBuf, kinds: Vec<(String, String)>, window: tauri::WebviewWindow, shared: State<Shared>) -> Result<Option<String>, &'static str> {
+    let usual = kinds.first().map(|k| k.1.clone()).ok_or(FAILED)?;
+    let mut dialog = window.app_handle().dialog().file().set_parent(&window).set_file_name(original.file_stem().unwrap_or_default().to_string_lossy());
+    if let Some(folder) = original.parent() {
+        dialog = dialog.set_directory(folder);
+    }
+    for (name, end) in &kinds {
+        dialog = dialog.add_filter(name, &[end]);
+    }
+    let Some(path) = dialog.blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let may_replace = shared.fresh.lock().unwrap().contains(&original);
+    let (path, end) = check_target(path, &original, &usual, may_replace)?;
+    *shared.target.lock().unwrap() = Some(path);
+    Ok(Some(end))
+}
+
+/// Writes the file that was chosen. The page sends JPG, WebP or PNG, and the other kinds are made from PNG here.
+#[tauri::command(async)]
+fn save_as(request: Request, shared: State<Shared>) -> Result<PathBuf, &'static str> {
+    let InvokeBody::Raw(bytes) = request.body() else { return Err(FAILED) };
+    let path = shared.target.lock().unwrap().take().ok_or(FAILED)?;
+    write_target(&path, bytes)?;
+    Ok(path)
+}
+
+/// The page sends a JPG.
+#[tauri::command(async)]
+fn set_background(request: Request) -> Result<(), &'static str> {
+    const NOT_SET: &str = "The desktop background could not be changed.";
+    let InvokeBody::Raw(bytes) = request.body() else { return Err(NOT_SET) };
+    // Windows needs the file as long as it shows it.
+    let folder = PathBuf::from(std::env::var_os("APPDATA").ok_or(NOT_SET)?).join("PMBasic");
+    let file = folder.join("background.jpg");
+    fs::create_dir_all(&folder).and_then(|()| write_over(&file, bytes)).map_err(|_| NOT_SET)?;
+    background::set(file).map_err(|_| NOT_SET)
+}
+
+#[tauri::command(async)]
+fn save(request: Request, app: AppHandle, shared: State<Shared>) -> Result<PathBuf, &'static str> {
     let header = |name| request.headers().get(name).and_then(|v| v.to_str().ok()).ok_or(FAILED);
     let original = PathBuf::from(percent_decode_str(header("original")?).decode_utf8_lossy().into_owned());
     let end = header("end")?;
     let InvokeBody::Raw(bytes) = request.body() else { return Err(FAILED) };
     if !["jpg", "png", "webp"].contains(&end) || !is_picture(&original) || !app.asset_protocol_scope().is_allowed(&original) {
         return Err(FAILED);
+    }
+    if end == "png" && shared.fresh.lock().unwrap().contains(&original) {
+        return write_over(&original, bytes).map(|()| original).map_err(why);
     }
     let name = original.file_stem().unwrap_or_default().to_string_lossy();
     let folder = original.parent().ok_or(FAILED)?;
@@ -159,12 +270,7 @@ fn save(request: Request, app: AppHandle) -> Result<PathBuf, &'static str> {
     } else {
         write_new(folder, &format!("{name} - edited"), end, bytes)
     };
-    made.map_err(|e| match e.kind() {
-        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "PMBasic may not save in this folder.",
-        io::ErrorKind::StorageFull => "The disk is full.",
-        io::ErrorKind::NotFound => "The folder was deleted or moved.",
-        _ => FAILED,
-    })
+    made.map_err(why)
 }
 
 /// Converts pictures of the open folder. The page hears "progress" after each one.
@@ -251,7 +357,7 @@ fn open_release() -> Result<(), &'static str> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new(), unsaved: AtomicBool::new(false), stop: AtomicBool::new(false) })
+        .manage(Shared { settings: Settings::new("PMBasic"), previews: Previews::new(), unsaved: AtomicBool::new(false), stop: AtomicBool::new(false), fresh: Mutex::default(), target: Mutex::default() })
         .setup(|app| {
             // Made here and not by the config, because Paste needs the clipboard.
             let config = app.config().app.windows[0].clone();
@@ -307,7 +413,7 @@ fn main() {
                 }
             });
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, recycle, details, full_screen, stop, unsaved, quit, version, open_release])
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, new_picture, choose_target, save_as, set_background, convert, rename_files, recycle, details, full_screen, stop, unsaved, quit, version, open_release])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
 }
@@ -327,6 +433,28 @@ mod tests {
         assert_eq!(first.file_name().unwrap(), "a.b 2.jpg");
         assert_eq!(second.file_name().unwrap(), "a.b 3.jpg");
         assert_eq!((fs::read(&original).unwrap(), fs::read(&first).unwrap()), (b"original".to_vec(), b"1".to_vec()));
+        // Save as replaces what was chosen, and leaves nothing else behind.
+        write_over(&first, b"3").unwrap();
+        assert_eq!((fs::read(&first).unwrap(), fs::read_dir(&folder).unwrap().count()), (b"3".to_vec(), 3));
+        assert!(same_file(&first, &folder.join("A.B 2.JPG")) && !same_file(&first, &second));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn save_as_keeps_the_original() {
+        let folder = std::env::temp_dir().join(format!("pmbasic-target-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let (original, white) = (folder.join("a.png"), convert::empty(8, 8).unwrap());
+        fs::write(&original, "original").unwrap();
+        let check = |name: &str, fresh| check_target(folder.join(name), &original, "png", fresh);
+        assert_eq!(check("b.BMP", false).unwrap(), (folder.join("b.BMP"), "bmp".into()));
+        assert_eq!(check("my trip v1.2", false).unwrap().0, folder.join("my trip v1.2.png"));
+        assert!(check("A.PNG", false).is_err() && check("a", false).is_err() && check("a.png", true).is_ok());
+        for (name, begin) in [("b.BMP", &b"BM"[..]), ("c.png", b"\x89PNG"), ("d.tif", b"II"), ("e.gif", b"GIF8")] {
+            write_target(&folder.join(name), &white).unwrap();
+            assert!(fs::read(folder.join(name)).unwrap().starts_with(begin), "{name}");
+        }
+        assert_eq!((fs::read(&original).unwrap(), fs::read_dir(&folder).unwrap().count()), (b"original".to_vec(), 5));
         fs::remove_dir_all(folder).unwrap();
     }
 }

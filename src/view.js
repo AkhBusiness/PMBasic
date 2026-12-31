@@ -33,7 +33,7 @@ function showPicture(index) {
 }
 
 function showSteps() {
-  const wait = !!mode || busy
+  const wait = (!!mode && !atOnce()) || busy
   $('previousBtn').disabled = wait || at === 0
   $('nextBtn').disabled = wait || at >= here.pictures.length - 1
   $('strip').inert = wait
@@ -63,7 +63,7 @@ function showStrip() {
 const step = (by) => goTo(here.pictures[at + by]?.path)
 
 async function goTo(path) {
-  if (!path || path === showing || mode || many || !(await mayLeave())) return
+  if (!path || path === showing || (mode && !atOnce()) || many || !(await mayLeave())) return
   // Saving adds a file to the list, so the place is looked up again.
   const index = here.pictures.findIndex((p) => p.path === path)
   if (index >= 0) showPicture(index)
@@ -89,7 +89,7 @@ function setFull(on) {
   zoom = on ? 1 : null
   measure()
   const stage = $('stage')
-  if (zoom) stage.scrollTo((stage.scrollWidth - stage.clientWidth) / 2 * (language === 'ar' ? -1 : 1), (stage.scrollHeight - stage.clientHeight) / 2)
+  if (zoom) stage.scrollTo((stage.scrollWidth - stage.clientWidth) / 2, (stage.scrollHeight - stage.clientHeight) / 2)
 }
 
 const canZoom = () => isLoaded() && (!mode || atOnce())
@@ -130,6 +130,11 @@ function measure() {
   if (mode === 'rotate') showAngle()
   placeText()
   showWatermark()
+  if (drawing && !held) {
+    startLive()
+    showLive()
+  }
+  showGuides()
 }
 
 const zoomBy = (times, x, y) => zoomTo((zoom ?? fit) * times, x, y)
@@ -147,7 +152,7 @@ $('stage').addEventListener('wheel', (e) => {
 
 let screenIsFull = false
 async function setScreen(on) {
-  if (on === screenIsFull || (on && $('screenBtn').disabled)) return
+  if (on === screenIsFull || (on && ($('screenBtn').disabled || !settle()))) return
   screenIsFull = on
   const { error } = await window.api.fullScreen(on)
   if (error) {
@@ -212,10 +217,10 @@ $('sheet').addEventListener('dblclick', () => { if (!mode && !$('sizeBtn').disab
 
 // A large picture is moved by dragging it.
 $('sheet').addEventListener('pointerdown', (e) => {
-  if (zoom && mode !== 'draw' && e.button === 0) $('sheet').setPointerCapture(e.pointerId)
+  if (zoom && mode !== 'draw' && mode !== 'select' && e.button === 0) $('sheet').setPointerCapture(e.pointerId)
 })
 $('sheet').addEventListener('pointermove', (e) => {
-  if (zoom && mode !== 'draw' && $('sheet').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
+  if (zoom && mode !== 'draw' && mode !== 'select' && $('sheet').hasPointerCapture(e.pointerId)) $('stage').scrollBy(-e.movementX, -e.movementY)
 })
 
 document.addEventListener('keydown', (e) => {
@@ -231,8 +236,6 @@ document.addEventListener('keydown', (e) => {
     if (canZoom()) work()
     return
   }
-  // In Arabic the next picture is on the left, like its button.
-  const forward = language === 'ar' ? 'ArrowLeft' : 'ArrowRight'
   if (e.key === 'Escape') {
     if (screenIsFull) setScreen(false)
     else if (atOnce()) $('applyBtn').click()
@@ -240,6 +243,6 @@ document.addEventListener('keydown', (e) => {
     else close()
   } else if (!mode && !e.target.matches('input') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault()
-    step(e.key === forward ? 1 : -1)
+    step(e.key === 'ArrowRight' ? 1 : -1)
   }
 })

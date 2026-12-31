@@ -46,7 +46,7 @@ async function printPages(pages) {
 }
 
 function printOne() {
-  if (busy || mode || many || !isLoaded()) return
+  if (busy || many || !isLoaded() || $('printBtn').disabled || !settle()) return
   note('')
   return whileBusy(async () => {
     try {

@@ -195,6 +195,30 @@ fn one(file: &Path, wanted: &Wanted, folder: &Path, stop: &AtomicBool) -> Result
     Ok(Made { before: original.len() as u64, after: bytes.len() as u64, note })
 }
 
+/// An empty white PNG.
+pub fn empty(width: u32, height: u32) -> Result<Vec<u8>, Failure> {
+    let white = image::RgbImage::from_pixel(width, height, image::Rgb([255; 3]));
+    let mut out = Vec::new();
+    // As colors, because a gray PNG could not be told from a photo without colors.
+    white.write_with_encoder(PngEncoder::new(&mut out)).map_err(|_| FAILED)?;
+    Ok(out)
+}
+
+pub fn can_write(end: &str) -> bool {
+    matches!(end, "jpg" | "jpeg" | "png" | "webp" | "bmp" | "gif" | "tif" | "tiff")
+}
+
+/// Makes the kinds of file that the page cannot, from its PNG. Nothing when it is right already.
+pub fn from_page(bytes: &[u8], end: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let to = ImageFormat::from_extension(end).filter(|_| can_write(end)).ok_or(FAILED)?;
+    let from = format_of(bytes).ok_or(DAMAGED)?;
+    if from == to {
+        return Ok(None);
+    }
+    let (picture, about) = read(bytes, from)?;
+    write(&picture, &about, to, 92).map(Some)
+}
+
 /// Makes the picture with the wanted quality, and when that is above the limit, first with a lower quality
 /// and then smaller.
 fn fit(wanted: &Wanted, lossy: bool, stop: &AtomicBool, make: impl Fn(f64, u8) -> Result<Vec<u8>, Failure>) -> Result<Vec<u8>, Failure> {
@@ -797,5 +821,16 @@ mod tests {
         assert_eq!(told.into_inner().unwrap().len(), 21);
         let none = all(&files, &wanted(Some("jpg")), &place.0.join("out"), &AtomicBool::new(true), |_| {});
         assert_eq!((none.made, none.stopped), (0, true));
+    }
+
+    #[test]
+    fn makes_what_the_page_cannot() {
+        let white = empty(30, 20).unwrap();
+        assert!(from_page(&white, "png").unwrap().is_none() && from_page(&white, "exe").is_err());
+        for end in ["bmp", "gif", "tif", "tiff"] {
+            let made = from_page(&white, end).unwrap().unwrap();
+            let (picture, _) = read(&made, ImageFormat::from_extension(end).unwrap()).unwrap();
+            assert_eq!((picture.width(), picture.height(), picture.to_rgb8()[(3, 3)]), (30, 20, image::Rgb([255; 3])), "{end}");
+        }
     }
 }

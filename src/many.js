@@ -12,7 +12,7 @@ function editTogether() {
 // The step as it is for another picture, of another size, or null when it needs nothing.
 function stepFor(step, { now }, picture, name) {
   const source = now ?? picture, w = now ? now.width : picture.naturalWidth, h = now ? now.height : picture.naturalHeight
-  if (step.type === 'rotate') return { ...step, white: saveType(name)[0] === 'jpg' }
+  if (step.type === 'rotate' || step.type === 'skew') return { ...step, white: saveType(name)[0] === 'jpg' }
   if (step.type === 'light' && step.auto) {
     const tables = autoTables(smallDots(1000, source, w, h).data)
     return tables && { ...step, tables }

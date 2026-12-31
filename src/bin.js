@@ -20,7 +20,7 @@ async function binChosen() {
 
 // Goes on with the next picture.
 async function binShown() {
-  if (busy || mode || many || !(await mayLeave()) || !(await isSure(1))) return
+  if (busy || (mode && !atOnce()) || many || !(await mayLeave()) || !(await isSure(1))) return
   const index = here.pictures.findIndex((p) => p.path === showing)
   const next = (here.pictures[index + 1] ?? here.pictures[index - 1])?.path
   const { value, error } = await whileBusy(() => window.api.recycle([showing]))
@@ -35,6 +35,6 @@ $('deleteChosenBtn').addEventListener('click', binChosen)
 $('deleteBtn').addEventListener('click', binShown)
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Delete' || e.ctrlKey || e.altKey || e.shiftKey || inText(e) || isAsking()) return
-  if (!$('view').hidden) binShown()
+  if (!$('view').hidden) mode || binShown()
   else if (!$('home').hidden) binChosen()
 })

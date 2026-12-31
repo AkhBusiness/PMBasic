@@ -23,6 +23,10 @@ window.api = {
   setLanguage: (value) => call('set_language', { value }),
   // The new file goes next to the original, or with `together` into the folder Edited there.
   save: (bytes, original, end, together) => call('save', bytes, { headers: { original: encodeURIComponent(original), end, ...(together && { together: '1' }) } }),
+  newPicture: (folder, name) => call('new_picture', { folder, name }),
+  chooseTarget: (original, kinds) => call('choose_target', { original, kinds }),
+  saveAs: (bytes) => call('save_as', bytes),
+  setBackground: (bytes) => call('set_background', bytes),
   rename: (files) => { renames++; return call('rename_files', { files }) },
   convert: (files, wanted, folder) => call('convert', { files, wanted, folder }),
   recycle: (files) => call('recycle', { files }),

@@ -182,6 +182,20 @@ $('openBtn').addEventListener('click', async () => {
   const { value } = await window.api.chooseFolder(here?.path)
   if (value) openFolder(value)
 })
+// An empty white picture in this folder, to draw on.
+async function newPicture() {
+  const { value, error } = await window.api.newPicture(here.path, t('Drawing'))
+  if (error) return say(error, true)
+  fresh.add(value)
+  $('searchText').value = ''
+  $('searchText').hidden = true
+  await refresh()
+  const index = here.pictures.findIndex((p) => p.path === value)
+  if (index < 0) return
+  showPicture(index)
+  $('picture').addEventListener('load', () => chooseTool('pencil'), { once: true })
+}
+$('newBtn').addEventListener('click', newPicture)
 $('languageBtn').addEventListener('click', async () => {
   setLanguage(language === 'ar' ? 'en' : 'ar')
   const { error } = await window.api.setLanguage(language)
