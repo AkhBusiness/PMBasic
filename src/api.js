@@ -6,12 +6,18 @@ const call = (name, args, options) => invoke(name, args, options).then(
   (e) => ({ error: String(e) })
 )
 
-// After renaming, a path can lead to another picture, and the page must not show the one it remembers.
+// The page remembers every picture by its address. The file can be changed by another program, or renamed,
+// so a picture is read again each time it is opened, and a preview when its file has changed.
+let opened = 0
 let renames = 0
-const fresh = (url) => (renames ? `${url}?${renames}` : url)
+let changed = new Map() // The time of the last change of every picture in the folder.
 
 window.api = {
-  open: (folder) => call('open', { folder }),
+  open: async (folder) => {
+    const answer = await call('open', { folder })
+    if (answer.value) changed = new Map(answer.value.pictures.map((p) => [p.path, p.changed]))
+    return answer
+  },
   chooseFolder: (now) => call('choose_folder', { now }),
   language: () => call('language'),
   setLanguage: (value) => call('set_language', { value }),
@@ -28,8 +34,8 @@ window.api = {
   version: () => call('version'),
   openRelease: () => call('open_release'),
   // The page cannot show some formats, so the app turns them into something it can.
-  picture: (path) => fresh(convertFileSrc(path, /\.(tiff?|hei[cf]|hif|ico)$/i.test(path) ? 'opened' : 'asset')),
+  picture: (path) => `${convertFileSrc(path, /\.(tiff?|hei[cf]|hif|ico)$/i.test(path) ? 'opened' : 'asset')}?${++opened}`,
   // For printing: as a JPG, and not larger than paper needs.
-  paper: (path) => `${convertFileSrc(path, 'opened')}?paper${renames}`,
-  preview: (path) => fresh(convertFileSrc(path, 'preview'))
+  paper: (path) => `${convertFileSrc(path, 'opened')}?paper${++opened}`,
+  preview: (path) => `${convertFileSrc(path, 'preview')}?${changed.get(path)}-${renames}`
 }

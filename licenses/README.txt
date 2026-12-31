@@ -18,3 +18,5 @@ image, tiff, jpeg-encoder and webp, for reading and writing pictures
   License: MIT or Apache 2.0. Parts of jpeg-encoder come from the
   Independent JPEG Group: this software is based in part on the work of
   the Independent JPEG Group.
+
+The license texts of all the libraries are in libraries.txt.

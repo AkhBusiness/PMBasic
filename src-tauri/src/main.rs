@@ -39,6 +39,8 @@ struct Shared {
 struct Entry {
     name: String,
     path: PathBuf,
+    /// When it was last changed, in the units of Windows. The page needs it to be a text, because it is too long for a number there.
+    changed: String,
 }
 
 #[derive(Serialize)]
@@ -66,7 +68,7 @@ fn list(folder: &Path) -> io::Result<Listing> {
         }
         // A link counts as what it leads to.
         let is_dir = if about.is_symlink() { path.is_dir() } else { about.is_dir() };
-        let item = Entry { name: entry.file_name().to_string_lossy().into_owned(), path };
+        let item = Entry { name: entry.file_name().to_string_lossy().into_owned(), path, changed: about.last_write_time().to_string() };
         if is_dir {
             folders.push(item);
         } else if is_picture(&item.path) {
