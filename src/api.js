@@ -25,6 +25,9 @@ window.api = {
   save: (bytes, original, end, together) => call('save', bytes, { headers: { original: encodeURIComponent(original), end, ...(together && { together: '1' }) } }),
   rename: (files) => { renames++; return call('rename_files', { files }) },
   convert: (files, wanted, folder) => call('convert', { files, wanted, folder }),
+  recycle: (files) => call('recycle', { files }),
+  details: (file) => call('details', { file }),
+  fullScreen: (on) => call('full_screen', { on }),
   stop: () => call('stop'),
   onProgress: (fn) => listen('progress', (e) => fn(e.payload)),
   // While there are unsaved edits, closing the window only tells the page.

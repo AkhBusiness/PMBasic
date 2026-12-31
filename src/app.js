@@ -6,9 +6,9 @@ const chosen = new Set() // The paths of the ticked pictures.
 let lastTicked = null
 
 let message = ['', false]
-function say(text, isError = false) {
-  message = [text, isError]
-  $('message').textContent = t(text)
+function say(text, isError = false, values) {
+  message = [text, isError, values]
+  $('message').textContent = t(text, values)
   $('message').classList.toggle('error', isError)
   $('message').hidden = !text
 }
@@ -17,7 +17,16 @@ function say(text, isError = false) {
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 // The ending counts last, so that "a - edited.jpg" comes after "a.jpg".
 const stem = (name) => name.replace(/\.[^.]*$/, '')
-const sorted = (entries) => entries.sort((a, b) => byName.compare(stem(a.name), stem(b.name)) || byName.compare(a.name, b.name))
+const compareNames = (a, b) => byName.compare(stem(a.name), stem(b.name)) || byName.compare(a.name, b.name)
+
+// How the list is sorted: name, date or size, with a minus for the other way round.
+let order = localStorage.getItem('order') ?? 'name'
+function sorted(entries, isFolder) {
+  const by = order.replace('-', ''), way = order.startsWith('-') ? -1 : 1
+  if (by === 'name' || (by === 'size' && isFolder)) return [...entries].sort((a, b) => compareNames(a, b) * (by === 'name' ? way : 1))
+  const value = by === 'size' ? (e) => e.size : (e) => BigInt(e.changed)
+  return [...entries].sort((a, b) => (value(a) < value(b) ? -way : value(a) > value(b) ? way : compareNames(a, b)))
+}
 
 let asked = 0
 async function openFolder(folder) {
@@ -26,33 +35,43 @@ async function openFolder(folder) {
   if (mine !== asked) return // Another folder was opened meanwhile.
   if (error) return say(error, true)
   chosen.clear()
-  lastTicked = renamed = null
+  renamed = null
+  $('searchText').value = ''
+  $('searchText').hidden = true
   showFolder(value)
-  $('home').scrollTop = 0
+  $('list').scrollTop = 0
 }
 
 // Reads the same folder again, after a picture was added to it.
 async function refresh() {
   const { value } = await window.api.open(here.path)
   if (!value) return
-  const listed = new Set(value.pictures.map((p) => p.path))
-  for (const path of chosen) if (!listed.has(path)) chosen.delete(path)
-  lastTicked = null
   showFolder(value)
 }
 
 function showFolder(value) {
-  sorted(value.folders)
-  sorted(value.pictures)
-  here = value
+  here = { ...value, all: value }
   $('path').textContent = $('path').title = value.path
   $('upBtn').disabled = !value.parent
+  showItems()
+}
+
+// The folders and pictures that fit the search, in the wanted order.
+function showItems() {
+  const plain = (text) => text.normalize().toLowerCase(), wanted = plain($('searchText').value.trim())
+  const fitting = (entries) => entries.filter((e) => plain(e.name).includes(wanted))
+  here.folders = sorted(fitting(here.all.folders), true)
+  here.pictures = sorted(fitting(here.all.pictures))
+  // What cannot be seen is not chosen, so that nothing happens to it by mistake.
+  const listed = new Set(here.pictures.map((p) => p.path))
+  for (const path of chosen) if (!listed.has(path)) chosen.delete(path)
+  lastTicked = null
   $('items').replaceChildren(
-    ...value.folders.map((f) => tile(f, folderPicture(), () => openFolder(f.path))),
-    ...value.pictures.map((p, i) => withTick(tile(p, preview(p), () => showPicture(i)), p, i))
+    ...here.folders.map((f) => tile(f, folderPicture(), () => openFolder(f.path))),
+    ...here.pictures.map((p, i) => withTick(tile(p, preview(p), () => showPicture(i)), p, i))
   )
   showChosen()
-  say(value.pictures.length ? '' : 'There are no pictures in this folder.')
+  say(here.pictures.length || (wanted && here.folders.length) ? '' : wanted ? 'Nothing was found.' : 'There are no pictures in this folder.')
 }
 
 function tile({ name }, picture, open) {
@@ -85,13 +104,13 @@ function withTick(item, { name, path }, index) {
 }
 
 function showChosen() {
-  $('choosing').hidden = !here.pictures.length
-  $('chosen').textContent = t('Chosen: {n}', { n: chosen.size })
+  const total = here.pictures.length
+  $('chosen').textContent = chosen.size ? t('Chosen: {n} of {total}', { n: chosen.size, total }) : t('Pictures: {n}', { n: total })
   $('noneBtn').disabled = $('convertBtn').disabled = !chosen.size
-  $('renameBtn').disabled = $('printChosenBtn').disabled = !chosen.size
+  $('renameBtn').disabled = $('printChosenBtn').disabled = $('deleteChosenBtn').disabled = !chosen.size
   $('togetherBtn').disabled = chosen.size < 2
   $('unrenameBtn').hidden = !renamed
-  $('allBtn').disabled = chosen.size === here.pictures.length
+  $('allBtn').disabled = chosen.size === total
   document.querySelectorAll('.tick').forEach((tick, i) => {
     tick.checked = chosen.has(here.pictures[i].path)
     tick.parentElement.classList.toggle('chosen', tick.checked)
@@ -116,8 +135,10 @@ function preview({ path }) {
 }
 
 function setLanguage(code) {
-  language = $('language').value = code
+  language = code
   translatePage()
+  setName($('languageBtn'), code === 'ar' ? 'English' : 'العربية')
+  $('searchText').dir = 'auto'
   if (here) showChosen()
   showNews()
   say(...message)
@@ -161,11 +182,58 @@ $('openBtn').addEventListener('click', async () => {
   const { value } = await window.api.chooseFolder(here?.path)
   if (value) openFolder(value)
 })
-$('language').addEventListener('change', async () => {
-  setLanguage($('language').value)
+$('languageBtn').addEventListener('click', async () => {
+  setLanguage(language === 'ar' ? 'en' : 'ar')
   const { error } = await window.api.setLanguage(language)
   if (error) say(error, true)
 })
+
+// ---- Search, order and size of the previews ----
+
+$('searchBtn').addEventListener('click', () => {
+  const field = $('searchText')
+  field.hidden = !field.hidden
+  if (!field.hidden) return field.focus()
+  if (!field.value) return
+  field.value = ''
+  showItems()
+})
+$('searchText').addEventListener('input', () => { if (here) showItems() })
+document.addEventListener('keydown', (e) => {
+  if ($('home').hidden || isAsking()) return
+  if (e.key === 'Escape' && e.target === $('searchText')) $('searchBtn').click()
+  if (!e.ctrlKey || e.altKey || e.shiftKey || e.code !== 'KeyF') return
+  e.preventDefault()
+  $('searchText').hidden = false
+  $('searchText').select()
+})
+
+function showOrder() {
+  for (const button of $('sortMenu').children) button.ariaPressed = button.dataset.sort === order
+}
+$('sortMenu').addEventListener('click', (e) => {
+  if (!e.target.dataset.sort) return
+  order = e.target.dataset.sort
+  localStorage.setItem('order', order)
+  $('sortMenu').hidePopover()
+  showOrder()
+  if (here) showItems()
+})
+
+function setTiles(size) {
+  $('items').style.setProperty('--tile', `${size}px`)
+  for (const button of $('tilesMenu').children) button.ariaPressed = button.dataset.tiles === size
+}
+$('tilesMenu').addEventListener('click', (e) => {
+  if (!e.target.dataset.tiles) return
+  localStorage.setItem('tiles', e.target.dataset.tiles)
+  setTiles(e.target.dataset.tiles)
+  $('tilesMenu').hidePopover()
+})
+addMenu($('sortBtn'), $('sortMenu'))
+addMenu($('tilesBtn'), $('tilesMenu'))
+showOrder()
+setTiles(localStorage.getItem('tiles') ?? '150')
 
 async function start() {
   const { value: known } = await window.api.language()

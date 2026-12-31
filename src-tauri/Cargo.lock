@@ -2294,6 +2294,7 @@ dependencies = [
  "tiff",
  "webp",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

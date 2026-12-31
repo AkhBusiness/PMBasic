@@ -12,7 +12,7 @@ A simple app to browse, edit and convert pictures. Fixes in between raise the la
 | 0.5.0 | The same edits on many pictures, rename many | Done |
 | 0.6.0 | More formats: opens iPhone HEIC, AVIF and ICO, and converts to ICO | Done |
 | 0.7.0 | Print, watermark, notice about new versions | Done |
-| 1.0.0 | First public release, once all of the above work | Built, waiting for the owner's test |
+| 1.0.0 | First public release, with icons instead of words, zoom, full screen, search and sort, photo details, crop shapes, a look back at the original, and delete to the Recycle Bin | Built, waiting for the owner's test |
 
 ## Left out
 

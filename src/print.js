@@ -91,7 +91,7 @@ $('printChosenBtn').addEventListener('click', printChosen)
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || e.altKey || e.shiftKey || e.code !== 'KeyP') return
   e.preventDefault()
-  if (document.querySelector('dialog[open]')) return
+  if (isAsking()) return
   if (!$('view').hidden) printOne()
   else if (!$('home').hidden) printChosen()
 })

@@ -8,37 +8,44 @@
 </head>
 <body>
 <main id="home">
-  <header class="row between">
-    <h1 class="row"><img src="common/icon.svg" alt="" width="32" height="32">PMBasic</h1>
-    <select id="language" aria-label="Language / اللغة"><option value="ar">العربية</option><option value="en">English</option></select>
-  </header>
-  <div id="news" class="row" hidden>
-    <span id="newsText" role="status"></span>
-    <button id="getBtn" type="button" class="primary" data-t>Download</button>
-    <button id="laterBtn" type="button" data-t>Later</button>
-  </div>
-  <div class="row">
-    <button id="upBtn" type="button" data-t>Up</button>
+  <div class="top">
+    <button id="upBtn" type="button" data-icon="arrow-up" data-name="Up"></button>
+    <button id="openBtn" type="button" data-icon="folder-open" data-name="Open folder"></button>
     <p id="path" dir="ltr"></p>
-    <button id="openBtn" type="button" class="primary" data-t>Open folder</button>
+    <input id="searchText" type="text" maxlength="100" dir="auto" autocomplete="off" spellcheck="false" data-t-placeholder="Search by name" data-t-aria="Search by name" hidden>
+    <button id="searchBtn" type="button" data-icon="search" data-name="Search by name"></button>
+    <button id="sortBtn" type="button" data-icon="arrows-sort" data-name="Sort"></button>
+    <button id="tilesBtn" type="button" data-icon="layout-grid" data-name="Size of the previews"></button>
+    <button id="languageBtn" type="button" data-icon="language" data-name="العربية"></button>
   </div>
-  <div id="choosing" class="bar" hidden>
-    <button id="allBtn" type="button" data-t>Choose all</button>
-    <button id="noneBtn" type="button" data-t>Choose none</button>
-    <span id="chosen" class="muted" role="status"></span>
-    <button id="convertBtn" type="button" class="primary" data-t>Convert or make smaller</button>
-    <button id="togetherBtn" type="button" data-t>Edit together</button>
-    <button id="printChosenBtn" type="button" data-t>Print</button>
-    <button id="renameBtn" type="button" data-t>Rename</button>
-    <button id="unrenameBtn" type="button" data-t hidden>Undo renaming</button>
+  <div class="middle">
+    <div id="choosing" class="rail">
+      <button id="allBtn" type="button" data-icon="checks" data-name="Choose all"></button>
+      <button id="noneBtn" type="button" data-icon="deselect" data-name="Choose none"></button>
+      <hr>
+      <button id="convertBtn" type="button" data-icon="transform" data-name="Convert or make smaller"></button>
+      <button id="togetherBtn" type="button" data-icon="edit" data-name="Edit together"></button>
+      <button id="renameBtn" type="button" data-icon="forms" data-name="Rename"></button>
+      <button id="unrenameBtn" type="button" data-icon="arrow-back-up" data-name="Undo renaming" hidden></button>
+      <button id="printChosenBtn" type="button" data-icon="printer" data-name="Print"></button>
+      <button id="deleteChosenBtn" type="button" data-icon="trash" data-name="Move to Recycle Bin"></button>
+    </div>
+    <div id="list">
+      <div id="news" class="row" hidden>
+        <span id="newsText" role="status"></span>
+        <button id="getBtn" type="button" class="primary" data-t>Download</button>
+        <button id="laterBtn" type="button" data-t>Later</button>
+      </div>
+      <p id="message" role="status" hidden></p>
+      <ul id="items"></ul>
+    </div>
   </div>
-  <p id="message" role="status" hidden></p>
-  <ul id="items"></ul>
+  <div class="foot"><span id="chosen" class="muted" role="status"></span></div>
 </main>
 
 <main id="convert" hidden>
   <div class="row">
-    <button id="convertBackBtn" type="button" data-t>Back</button>
+    <button id="convertBackBtn" type="button" class="turns" data-icon="arrow-left" data-name="Back"></button>
     <h2 id="convertTitle"></h2>
   </div>
   <div id="options">
@@ -105,115 +112,166 @@
 </main>
 
 <main id="view" hidden>
-  <div class="row">
-    <button id="backBtn" type="button" data-t>Back</button>
+  <div class="top">
+    <button id="backBtn" type="button" class="turns" data-icon="arrow-left" data-name="Back to the folder"></button>
     <h2 id="name" dir="auto"></h2>
+    <button id="infoBtn" type="button" data-icon="info-circle" data-name="Details"></button>
     <span id="note" class="muted" role="status"></span>
-    <button id="sizeBtn" type="button"></button>
+    <button id="undoBtn" type="button" data-icon="arrow-back-up" data-name="Undo"></button>
+    <button id="redoBtn" type="button" data-icon="arrow-forward-up" data-name="Redo"></button>
+    <button id="restartBtn" type="button" data-icon="restore" data-name="Start over"></button>
+    <button id="originalBtn" type="button" data-icon="eye-search" data-name="Hold to see the original"></button>
+    <hr>
+    <button id="copyBtn" type="button" data-icon="copy" data-name="Copy"></button>
+    <button id="pasteBtn" type="button" data-icon="clipboard" data-name="Paste"></button>
+    <button id="printBtn" type="button" data-icon="printer" data-name="Print"></button>
+    <button id="deleteBtn" type="button" data-icon="trash" data-name="Move to Recycle Bin"></button>
+    <hr>
+    <button id="saveBtn" type="button" class="primary" data-icon="device-floppy" data-name="Save a copy"></button>
   </div>
-  <div id="tools" class="bar">
-    <button id="leftBtn" type="button" data-t>Rotate left</button>
-    <button id="rightBtn" type="button" data-t>Rotate right</button>
-    <button id="angleBtn" type="button" data-t>Any angle</button>
-    <button id="sidewaysBtn" type="button" data-t>Flip sideways</button>
-    <button id="upsideBtn" type="button" data-t>Flip upside down</button>
-    <button id="cropBtn" type="button" data-t>Crop</button>
-    <button id="resizeBtn" type="button" data-t>Resize</button>
-    <button id="autoBtn" type="button" data-t>Auto correct</button>
-    <button id="lightBtn" type="button" data-t>Light and color</button>
-    <button id="eyeBtn" type="button" data-t>Red-eye</button>
-    <button id="drawBtn" type="button" data-t>Draw</button>
-    <button id="markBtn" type="button" data-t>Watermark</button>
-    <button id="copyBtn" type="button" data-t>Copy</button>
-    <button id="pasteBtn" type="button" data-t>Paste</button>
-    <button id="printBtn" type="button" data-t>Print</button>
-    <button id="undoBtn" type="button" data-t>Undo</button>
-    <button id="redoBtn" type="button" data-t>Redo</button>
-    <button id="saveBtn" type="button" class="primary" data-t>Save a copy</button>
-  </div>
-  <div id="mode" class="bar" hidden>
-    <span data-mode="crop" data-t>Drag over the part to keep.</span>
-    <span data-mode="paste" data-t>Drag the picture to its place, or a corner to change its size.</span>
-    <span id="boxSize" class="muted" data-mode="crop" dir="ltr"></span>
-    <button id="copyPartBtn" type="button" data-mode="crop" data-t>Copy this part</button>
-    <span data-mode="rotate" class="row"><label for="degrees" data-t>Angle</label>
-      <input id="angle" type="range" min="-180" max="180" step="0.5" dir="ltr" data-t-aria="Angle">
-      <input id="degrees" type="text" inputmode="decimal" maxlength="6" dir="ltr" autocomplete="off"></span>
-    <span data-mode="resize" class="row"><label for="newWidth" data-t>Width</label>
-      <input id="newWidth" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off">
-      <label for="newHeight" data-t>Height</label>
-      <input id="newHeight" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off">
-      <input id="keepShape" type="checkbox" checked><label for="keepShape" data-t>Keep the shape</label></span>
-    <span data-mode="light" class="slider"><label for="brightness" data-t>Brightness</label>
-      <input id="brightness" type="range" min="-100" max="100" dir="ltr"><span id="brightnessNow" class="muted" dir="ltr"></span></span>
-    <span data-mode="light" class="slider"><label for="contrast" data-t>Contrast</label>
-      <input id="contrast" type="range" min="-100" max="100" dir="ltr"><span id="contrastNow" class="muted" dir="ltr"></span></span>
-    <span data-mode="light" class="slider"><label for="colors" data-t>Color strength</label>
-      <input id="colors" type="range" min="-100" max="100" dir="ltr"><span id="colorsNow" class="muted" dir="ltr"></span></span>
-    <span data-mode="light" class="slider"><label for="warmth" data-t>Warmth</label>
-      <input id="warmth" type="range" min="-100" max="100" dir="ltr"><span id="warmthNow" class="muted" dir="ltr"></span></span>
-    <span data-mode="redeye" data-t>Click on each red eye. Full size helps with small ones.</span>
-    <span id="drawTools" class="bar" data-mode="draw">
-      <button type="button" data-tool="pencil" data-t>Pencil</button>
-      <button type="button" data-tool="marker" data-t>Marker</button>
-      <button type="button" data-tool="text" data-t>Text</button>
-      <button type="button" data-tool="eraser" data-t>Eraser</button>
-      <button type="button" data-tool="fill" data-t>Fill</button>
-      <button type="button" data-tool="picker" data-t>Pick a color</button>
-      <button type="button" data-tool="line" data-t>Line</button>
-      <button type="button" data-tool="arrow" data-t>Arrow</button>
-      <button type="button" data-tool="rectangle" data-t>Rectangle</button>
-      <button type="button" data-tool="circle" data-t>Circle</button>
-      <button type="button" data-tool="bubble" data-t>Speech bubble</button>
-    </span>
-    <span data-mode="draw" class="slider"><label for="drawColor" data-t>Color</label>
-      <input id="drawColor" type="color" list="drawColors"></span>
-    <datalist id="drawColors"><option value="#000000"></option><option value="#ffffff"></option><option value="#7f7f7f"></option><option value="#e02020"></option><option value="#ff8c00"></option><option value="#ffe600"></option><option value="#20a040"></option><option value="#00a0e0"></option><option value="#2040c0"></option><option value="#8030b0"></option></datalist>
-    <span data-mode="draw" class="slider"><label for="drawSize" data-t>Size</label>
-      <input id="drawSize" type="range" min="1" max="100" dir="ltr"></span>
-    <span data-mode="watermark" class="bar">
-      <select id="stampKind" data-t-aria="Watermark"><option value="text" data-t>Text</option><option value="picture" data-t>Picture</option></select>
-      <input id="stampText" type="text" maxlength="100" dir="auto" autocomplete="off" spellcheck="false" data-t-placeholder="Type the text" data-t-aria="Text">
-      <button id="stampPictureBtn" type="button" data-t hidden>Choose a picture</button>
-      <span id="stampColorRow" class="slider"><label for="stampColor" data-t>Color</label>
-        <input id="stampColor" type="color" value="#ffffff" list="drawColors"></span>
-      <span class="slider"><label for="stampPlace" data-t>Place</label>
-        <select id="stampPlace">
-          <option value="bottom right" data-t>Bottom right</option>
-          <option value="bottom center" data-t>Bottom</option>
-          <option value="bottom left" data-t>Bottom left</option>
-          <option value="middle center" data-t>Middle</option>
-          <option value="top right" data-t>Top right</option>
-          <option value="top center" data-t>Top</option>
-          <option value="top left" data-t>Top left</option>
-          <option value="all" data-t>All over</option>
-        </select></span>
-      <span class="slider"><label for="stampSize" data-t>Size</label>
-        <input id="stampSize" type="range" min="5" max="100" value="25" dir="ltr"></span>
-      <span class="slider"><label for="stampStrength" data-t>Strength</label>
-        <input id="stampStrength" type="range" min="5" max="100" value="60" dir="ltr"></span>
-    </span>
-    <button id="undoHereBtn" type="button" data-mode="redeye draw" data-t>Undo</button>
-    <button id="redoHereBtn" type="button" data-mode="draw" data-t>Redo</button>
-    <button id="cancelBtn" type="button" data-t>Cancel</button>
-    <button id="applyBtn" type="button" class="primary">Apply</button>
-  </div>
-  <div id="stage">
-    <div id="sheet" dir="ltr">
-      <img id="picture" alt="" draggable="false" crossorigin="anonymous">
-      <canvas id="tryout" width="0" height="0"></canvas>
-      <canvas id="live" width="0" height="0" hidden></canvas>
-      <textarea id="typed" rows="1" spellcheck="false" data-t-aria="Text" hidden></textarea>
-      <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
+  <div class="middle">
+    <div id="tools" class="rail">
+      <button id="cropBtn" type="button" data-icon="crop" data-name="Crop"></button>
+      <button id="angleBtn" type="button" data-icon="rotate-clockwise" data-name="Rotate and flip"></button>
+      <button id="resizeBtn" type="button" data-icon="resize" data-name="Resize"></button>
+      <button id="lightBtn" type="button" data-icon="adjustments" data-name="Light and color"></button>
+      <button id="eyeBtn" type="button" data-icon="eye" data-name="Red-eye"></button>
+      <button id="drawBtn" type="button" data-icon="pencil" data-name="Draw"></button>
+      <button id="markBtn" type="button" data-icon="rubber-stamp" data-name="Watermark"></button>
     </div>
-    <p id="viewMessage" role="status" hidden></p>
+    <div id="work">
+      <div id="mode" class="bar" hidden>
+        <span id="cropShapes" class="group" data-mode="crop">
+          <button type="button" data-shape="" data-icon="crop" data-name="Free shape"></button>
+          <button type="button" data-shape="1" data-icon="square" data-name="Square"></button>
+          <button type="button" data-shape="1.3333333333333333" data-icon="rectangle" data-name="4:3"></button>
+          <button type="button" data-shape="0.75" data-icon="rectangle-vertical" data-name="3:4"></button>
+          <button type="button" data-shape="1.7777777777777777" data-icon="device-tv" data-name="16:9"></button>
+        </span>
+        <button id="copyPartBtn" type="button" data-icon="copy" data-name="Copy this part" data-mode="crop"></button>
+        <span id="boxSize" class="muted" data-mode="crop" dir="ltr"></span>
+        <span data-mode="paste" data-t>Drag the picture to its place, or a corner to change its size.</span>
+        <span class="group" data-mode="rotate">
+          <button id="leftBtn" type="button" data-icon="rotate" data-name="Rotate left"></button>
+          <button id="rightBtn" type="button" data-icon="rotate-clockwise" data-name="Rotate right"></button>
+          <button id="sidewaysBtn" type="button" data-icon="flip-horizontal" data-name="Flip sideways"></button>
+          <button id="upsideBtn" type="button" data-icon="flip-vertical" data-name="Flip upside down"></button>
+        </span>
+        <span data-mode="rotate" class="slider" data-icon="angle" data-name="Any angle">
+          <input id="angle" type="range" min="-180" max="180" step="0.5" dir="ltr" data-t-aria="Any angle">
+          <input id="degrees" type="text" inputmode="decimal" maxlength="6" dir="ltr" autocomplete="off" data-t-aria="Angle"></span>
+        <span data-mode="resize" class="slider" data-icon="arrows-horizontal" data-name="Width">
+          <input id="newWidth" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off" data-t-aria="Width"></span>
+        <span data-mode="resize" class="slider" data-icon="arrows-vertical" data-name="Height">
+          <input id="newHeight" type="text" inputmode="numeric" maxlength="5" dir="ltr" autocomplete="off" data-t-aria="Height"></span>
+        <label data-mode="resize" class="switch" data-icon="lock" data-name="Keep the shape"><input id="keepShape" type="checkbox" checked data-t-aria="Keep the shape"></label>
+        <button id="autoBtn" type="button" data-icon="wand" data-name="Auto correct" data-mode="light"></button>
+        <span data-mode="light" class="slider" data-icon="sun" data-name="Brightness">
+        <input id="brightness" type="range" min="-100" max="100" dir="ltr" data-t-aria="Brightness"><span id="brightnessNow" class="muted" dir="ltr"></span></span>
+        <span data-mode="light" class="slider" data-icon="contrast" data-name="Contrast">
+        <input id="contrast" type="range" min="-100" max="100" dir="ltr" data-t-aria="Contrast"><span id="contrastNow" class="muted" dir="ltr"></span></span>
+        <span data-mode="light" class="slider" data-icon="palette" data-name="Color strength">
+        <input id="colors" type="range" min="-100" max="100" dir="ltr" data-t-aria="Color strength"><span id="colorsNow" class="muted" dir="ltr"></span></span>
+        <span data-mode="light" class="slider" data-icon="temperature" data-name="Warmth">
+        <input id="warmth" type="range" min="-100" max="100" dir="ltr" data-t-aria="Warmth"><span id="warmthNow" class="muted" dir="ltr"></span></span>
+        <span data-mode="redeye" data-t>Click on each red eye. Zooming in helps with small ones.</span>
+        <span id="drawTools" class="group" data-mode="draw">
+          <button type="button" data-tool="pencil" data-icon="pencil" data-name="Pencil"></button>
+          <button type="button" data-tool="marker" data-icon="highlight" data-name="Marker"></button>
+          <button type="button" data-tool="text" data-icon="typography" data-name="Text"></button>
+          <button type="button" data-tool="eraser" data-icon="eraser" data-name="Eraser"></button>
+          <button type="button" data-tool="fill" data-icon="bucket-droplet" data-name="Fill"></button>
+          <button type="button" data-tool="picker" data-icon="color-picker" data-name="Pick a color"></button>
+          <button type="button" data-tool="line" data-icon="line" data-name="Line"></button>
+          <button type="button" data-tool="arrow" data-icon="arrow-up-right" data-name="Arrow"></button>
+          <button type="button" data-tool="rectangle" data-icon="square" data-name="Rectangle"></button>
+          <button type="button" data-tool="circle" data-icon="circle" data-name="Circle"></button>
+          <button type="button" data-tool="bubble" data-icon="message" data-name="Speech bubble"></button>
+        </span>
+        <span data-mode="draw" class="slider" data-name="Color"><input id="drawColor" type="color" list="drawColors" data-t-aria="Color"></span>
+        <span data-mode="draw" class="slider" data-icon="resize" data-name="Size"><input id="drawSize" type="range" min="1" max="100" dir="ltr" data-t-aria="Size"></span>
+        <datalist id="drawColors"><option value="#000000"></option><option value="#ffffff"></option><option value="#7f7f7f"></option><option value="#e02020"></option><option value="#ff8c00"></option><option value="#ffe600"></option><option value="#20a040"></option><option value="#00a0e0"></option><option value="#2040c0"></option><option value="#8030b0"></option></datalist>
+        <span id="stampKinds" class="group" data-mode="watermark">
+          <button type="button" data-kind="text" data-icon="typography" data-name="Text"></button>
+          <button type="button" data-kind="picture" data-icon="photo" data-name="Picture"></button>
+          <input id="stampKind" type="hidden" value="text">
+        </span>
+        <span data-mode="watermark" class="group">
+          <input id="stampText" type="text" maxlength="100" dir="auto" autocomplete="off" spellcheck="false" data-t-placeholder="Type the text" data-t-aria="Text">
+          <span id="stampColorRow" class="slider" data-name="Color"><input id="stampColor" type="color" value="#ffffff" list="drawColors" data-t-aria="Color"></span>
+          <button id="stampPictureBtn" type="button" data-icon="photo-plus" data-name="Choose a picture" hidden></button>
+          <button id="stampPlaceBtn" type="button" data-icon="grid-3x3" data-name="Place"></button>
+          <input id="stampPlace" type="hidden" value="bottom right">
+        </span>
+        <span data-mode="watermark" class="slider" data-icon="resize" data-name="Size"><input id="stampSize" type="range" min="5" max="100" value="25" dir="ltr" data-t-aria="Size"></span>
+        <span data-mode="watermark" class="slider" data-icon="droplet-half-2" data-name="Strength"><input id="stampStrength" type="range" min="5" max="100" value="60" dir="ltr" data-t-aria="Strength"></span>
+        <span id="answer" class="group">
+          <button id="cancelBtn" type="button" data-icon="x" data-name="Cancel"></button>
+          <button id="applyBtn" type="button" class="primary" data-icon="check" data-name="Apply"></button>
+        </span>
+      </div>
+      <div id="around">
+        <button id="previousBtn" type="button" class="turns" data-icon="chevron-left" data-name="Previous"></button>
+        <div id="stage">
+          <div id="sheet" dir="ltr">
+            <img id="picture" alt="" draggable="false" crossorigin="anonymous">
+            <canvas id="tryout" width="0" height="0"></canvas>
+            <canvas id="live" width="0" height="0" hidden></canvas>
+            <textarea id="typed" rows="1" spellcheck="false" data-t-aria="Text" hidden></textarea>
+            <div id="box" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
+          </div>
+          <p id="viewMessage" role="status" hidden></p>
+        </div>
+        <button id="nextBtn" type="button" class="turns" data-icon="chevron-right" data-name="Next"></button>
+        <button id="exitBtn" type="button" data-icon="minimize" data-name="Leave full screen" hidden></button>
+      </div>
+    </div>
   </div>
-  <div id="steps" class="row">
-    <button id="previousBtn" type="button" data-t>Previous</button>
-    <span id="place" class="muted"></span>
-    <button id="nextBtn" type="button" data-t>Next</button>
+  <div class="foot">
+    <div id="steps">
+      <div id="strip"></div>
+      <span id="place" class="muted"></span>
+    </div>
+    <span class="group">
+      <button id="outBtn" type="button" data-icon="zoom-out" data-name="Zoom out"></button>
+      <input id="zoom" type="range" min="0" max="100" value="0" dir="ltr" data-t-aria="Zoom">
+      <span id="zoomNow" class="muted" dir="ltr"></span>
+      <button id="inBtn" type="button" data-icon="zoom-in" data-name="Zoom in"></button>
+      <button id="sizeBtn" type="button" data-icon="relation-one-to-one" data-name="Full size"></button>
+      <button id="screenBtn" type="button" data-icon="maximize" data-name="Full screen"></button>
+    </span>
   </div>
 </main>
+
+<div id="tip" role="tooltip" hidden></div>
+<div id="sortMenu" class="menu" popover>
+  <button type="button" data-sort="name" data-t>Name, A to Z</button>
+  <button type="button" data-sort="-name" data-t>Name, Z to A</button>
+  <button type="button" data-sort="-date" data-t>Newest first</button>
+  <button type="button" data-sort="date" data-t>Oldest first</button>
+  <button type="button" data-sort="-size" data-t>Largest file first</button>
+  <button type="button" data-sort="size" data-t>Smallest file first</button>
+</div>
+<div id="tilesMenu" class="menu" popover>
+  <button type="button" data-tiles="110" data-t>Small</button>
+  <button type="button" data-tiles="150" data-t>Medium</button>
+  <button type="button" data-tiles="230" data-t>Large</button>
+</div>
+<div id="placeMenu" class="menu" popover>
+  <div dir="ltr">
+    <button type="button" data-place="top left" data-name="Top left"></button>
+    <button type="button" data-place="top center" data-name="Top"></button>
+    <button type="button" data-place="top right" data-name="Top right"></button>
+    <button type="button" data-place="middle left" data-name="Middle left"></button>
+    <button type="button" data-place="middle center" data-name="Middle"></button>
+    <button type="button" data-place="middle right" data-name="Middle right"></button>
+    <button type="button" data-place="bottom left" data-name="Bottom left"></button>
+    <button type="button" data-place="bottom center" data-name="Bottom"></button>
+    <button type="button" data-place="bottom right" data-name="Bottom right"></button>
+  </div>
+  <button type="button" data-place="all" data-t>All over</button>
+</div>
+<dl id="details" class="menu" popover></dl>
 
 <div id="paper"></div>
 
@@ -238,6 +296,15 @@
     </div>
   </form>
 </dialog>
+<dialog id="binBox">
+  <form method="dialog">
+    <p id="binText"></p>
+    <div class="row">
+      <button value="yes" class="primary" data-t>Move to Recycle Bin</button>
+      <button value="" data-t>Cancel</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="ask">
   <form method="dialog">
     <p data-t>Save your edits as a copy?</p>
@@ -250,6 +317,7 @@
 </dialog>
 <script src="api.js"></script>
 <script src="strings.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 <script src="view.js"></script>
 <script src="correct.js"></script>
@@ -257,6 +325,7 @@
 <script src="draw.js"></script>
 <script src="convert.js"></script>
 <script src="many.js"></script>
+<script src="bin.js"></script>
 <script src="watermark.js"></script>
 <script src="print.js"></script>
 </body>

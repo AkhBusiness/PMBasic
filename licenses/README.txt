@@ -19,4 +19,8 @@ image, tiff, jpeg-encoder and webp, for reading and writing pictures
   Independent JPEG Group: this software is based in part on the work of
   the Independent JPEG Group.
 
+Tabler Icons, for the icons on the buttons
+  https://github.com/tabler/tabler-icons
+  License: MIT, see tabler-icons.txt.
+
 The license texts of all the libraries are in libraries.txt.

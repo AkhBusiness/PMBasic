@@ -81,6 +81,8 @@ function showWatermark() {
   const withPicture = $('stampKind').value === 'picture'
   $('stampText').hidden = $('stampColorRow').hidden = withPicture
   $('stampPictureBtn').hidden = !withPicture
+  for (const button of $('stampKinds').querySelectorAll('button')) button.ariaPressed = button.dataset.kind === $('stampKind').value
+  for (const button of $('placeMenu').querySelectorAll('button')) button.ariaPressed = button.dataset.place === $('stampPlace').value
   const { clientWidth, clientHeight } = $('sheet'), tryout = $('tryout')
   tryout.width = Math.max(1, Math.round(clientWidth * devicePixelRatio))
   tryout.height = Math.max(1, Math.round(clientHeight * devicePixelRatio))
@@ -100,5 +102,16 @@ function chooseLogo() {
 }
 
 $('markBtn').addEventListener('click', () => { enter('watermark'); showWatermark(); $('stampText').focus() })
+function setStamp(id, value) {
+  $(id).value = value
+  $(id).dispatchEvent(new Event('input'))
+}
+$('stampKinds').addEventListener('click', (e) => { if (e.target.dataset.kind) setStamp('stampKind', e.target.dataset.kind) })
+$('placeMenu').addEventListener('click', (e) => {
+  if (!e.target.dataset.place) return
+  setStamp('stampPlace', e.target.dataset.place)
+  $('placeMenu').hidePopover()
+})
+addMenu($('stampPlaceBtn'), $('placeMenu'))
 $('stampPictureBtn').addEventListener('click', chooseLogo)
 for (const id of ['stampKind', 'stampText', 'stampColor', 'stampPlace', 'stampSize', 'stampStrength']) $(id).addEventListener('input', () => { note(''); showWatermark() })

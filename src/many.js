@@ -20,7 +20,11 @@ function stepFor(step, { now }, picture, name) {
   if (step.type === 'crop') {
     // The same part of each.
     const x = Math.min(w - 1, Math.round(step.x / step.of[0] * w)), y = Math.min(h - 1, Math.round(step.y / step.of[1] * h))
-    return { ...step, x, y, w: Math.min(w - x, Math.max(1, Math.round(step.w / step.of[0] * w))), h: Math.min(h - y, Math.max(1, Math.round(step.h / step.of[1] * h))) }
+    const part = { x, y, w: Math.min(w - x, Math.max(1, Math.round(step.w / step.of[0] * w))), h: Math.min(h - y, Math.max(1, Math.round(step.h / step.of[1] * h))) }
+    if (!step.shape) return { ...step, ...part }
+    // A square stays a square on pictures of another shape: the largest one in the middle of that part.
+    const wide = Math.max(1, Math.round(Math.min(part.w, part.h * step.shape))), high = Math.min(part.h, Math.max(1, Math.round(wide / step.shape)))
+    return { ...step, x: part.x + Math.floor((part.w - wide) / 2), y: part.y + Math.floor((part.h - high) / 2), w: wide, h: high }
   }
   if (step.type === 'resize' && step.keep) {
     // Each keeps its own shape and gets the same longest side. Making smaller never makes a small one larger.
@@ -108,7 +112,7 @@ function wrongName() {
   if (!$('newName').value.trim()) return ' '
   if (/[\\/:*?"<>|]/.test($('newName').value)) return 'A name cannot contain \\ / : * ? " < > |'
   if (!Number.isInteger(renameNumber()) || renameNumber() < 0) return 'Type a number, such as 1.'
-  const others = new Set(here.pictures.filter((p) => !chosen.has(p.path)).map((p) => p.name.toLowerCase()))
+  const others = new Set(here.all.pictures.filter((p) => !chosen.has(p.path)).map((p) => p.name.toLowerCase()))
   return newNames().some(([, name]) => others.has(name.toLowerCase())) ? 'There is already a file with one of these names.' : ''
 }
 
@@ -139,6 +143,9 @@ async function giveNames(pairs) {
   if (error) return error
   chosen.clear()
   for (const path of value) chosen.add(path)
+  // The new names may not fit the search.
+  $('searchText').value = ''
+  $('searchText').hidden = true
   await refresh()
   return ''
 }

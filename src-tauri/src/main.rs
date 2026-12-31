@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod convert;
+mod details;
 mod heif;
 mod preview;
+mod recycle;
 mod rename;
 
 use convert::{Summary, Wanted};
@@ -41,6 +43,8 @@ struct Entry {
     path: PathBuf,
     /// When it was last changed, in the units of Windows. The page needs it to be a text, because it is too long for a number there.
     changed: String,
+    /// In bytes.
+    size: u64,
 }
 
 #[derive(Serialize)]
@@ -68,7 +72,7 @@ fn list(folder: &Path) -> io::Result<Listing> {
         }
         // A link counts as what it leads to.
         let is_dir = if about.is_symlink() { path.is_dir() } else { about.is_dir() };
-        let item = Entry { name: entry.file_name().to_string_lossy().into_owned(), path, changed: about.last_write_time().to_string() };
+        let item = Entry { name: entry.file_name().to_string_lossy().into_owned(), path, changed: about.last_write_time().to_string(), size: about.file_size() };
         if is_dir {
             folders.push(item);
         } else if is_picture(&item.path) {
@@ -195,6 +199,26 @@ fn rename_files(files: Vec<(PathBuf, String)>, app: AppHandle) -> Result<Vec<Pat
     Ok(pairs.into_iter().map(|(_, to)| to).collect())
 }
 
+/// Moves pictures of the open folder to the Recycle Bin. Returns those that could not go there.
+#[tauri::command(async)]
+fn recycle(files: Vec<PathBuf>, app: AppHandle) -> Vec<PathBuf> {
+    let (mine, mut left): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| is_picture(f) && app.asset_protocol_scope().is_allowed(f));
+    left.extend(recycle::all(mine));
+    left
+}
+
+/// The camera and the date of a photo of the open folder.
+#[tauri::command(async)]
+fn details(file: PathBuf, app: AppHandle) -> details::Details {
+    let allowed = is_picture(&file) && app.asset_protocol_scope().is_allowed(&file);
+    if allowed { fs::read(&file).map(|bytes| details::of(&bytes)).unwrap_or_default() } else { Default::default() }
+}
+
+#[tauri::command]
+fn full_screen(on: bool, window: tauri::WebviewWindow) -> Result<(), &'static str> {
+    window.set_fullscreen(on).map_err(|_| "Full screen did not work.")
+}
+
 #[tauri::command]
 fn stop(shared: State<Shared>) {
     shared.stop.store(true, Ordering::Relaxed);
@@ -283,7 +307,7 @@ fn main() {
                 }
             });
         })
-        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, stop, unsaved, quit, version, open_release])
+        .invoke_handler(tauri::generate_handler![open, choose_folder, language, set_language, save, convert, rename_files, recycle, details, full_screen, stop, unsaved, quit, version, open_release])
         .run(tauri::generate_context!())
         .expect("PMBasic could not start");
 }

@@ -7,11 +7,15 @@ let base = null // The picture under the marks, when the last step is a mark.
 let mode = null // The tool in use. Crop, rotate, resize, paste and light wait for Apply.
 let box = null // The frame of crop and paste, in dots of the picture.
 let busy = false
+let shape = 0 // Width by height of the frame for cropping, or 0 for any.
+let looking = false // While the original is shown.
+// The buttons on the side, and the tools they open.
+const TOOLS = { cropBtn: 'crop', angleBtn: 'rotate', resizeBtn: 'resize', lightBtn: 'light', eyeBtn: 'redeye', drawBtn: 'draw', markBtn: 'watermark' }
 const atOnce = () => mode === 'redeye' || mode === 'draw' // These work without Apply.
 
 const fitsLimits = (w, h) => w >= 1 && h >= 1 && w <= LONGEST && h <= LONGEST && w * h <= MOST_DOTS
-const width = () => (edited ? edited.width : $('picture').naturalWidth)
-const height = () => (edited ? edited.height : $('picture').naturalHeight)
+const width = () => (edited && !looking ? edited.width : $('picture').naturalWidth)
+const height = () => (edited && !looking ? edited.height : $('picture').naturalHeight)
 
 // What the copy is saved as. The page can write only these, so photos of phones become JPG,
 // AVIF becomes WebP, and the rest PNG.
@@ -103,6 +107,8 @@ function show(state) {
   if (edited && edited.parentElement !== $('sheet')) $('sheet').prepend(edited)
   if (base?.parentElement === $('sheet') && base !== $('picture')) base.remove()
   window.api.unsaved(!!edited)
+  if (mode === 'rotate') $('angle').value = $('degrees').value = 0
+  if (mode === 'light') startLight()
   // While drawing or fixing eyes, the picture stays where it is.
   if (atOnce()) measure()
   else setFull(false)
@@ -121,7 +127,7 @@ function add(step) {
   show(state)
 }
 
-const canStep = () => !(mode && !atOnce()) && !busy && !drawing
+const canStep = () => (!mode || atOnce() || mode === 'rotate' || mode === 'light') && !busy && !drawing
 
 function undo() {
   if (typing) return dropText()
@@ -151,6 +157,24 @@ function redo() {
   showTools()
 }
 
+// Back to the original. Redo brings the steps again.
+function startOver() {
+  if (typing) dropText()
+  if (!steps.length || !canStep()) return
+  note('')
+  undone.push(...steps.reverse())
+  steps = []
+  show({ now: null, base: null })
+}
+
+function look(on) {
+  if (on === looking || (on && $('originalBtn').disabled)) return
+  looking = on
+  $('picture').hidden = !on && !!edited
+  if (edited) edited.hidden = on
+  measure()
+}
+
 function forget() {
   steps = []
   undone = []
@@ -159,23 +183,25 @@ function forget() {
 
 function showTools() {
   const known = isLoaded(), ready = known && !busy && fitsLimits($('picture').naturalWidth, $('picture').naturalHeight)
-  for (const button of $('tools').children) button.disabled = !ready
+  for (const [id, name] of Object.entries(TOOLS)) $(id).ariaPressed = mode === name
+  for (const id of [...Object.keys(TOOLS), 'leftBtn', 'rightBtn', 'sidewaysBtn', 'upsideBtn', 'autoBtn']) $(id).disabled = !ready
   if (known && !busy && !ready) note('This picture is too large to edit.', true)
-  $('undoBtn').disabled ||= !steps.length
-  $('redoBtn').disabled ||= !undone.length
-  $('saveBtn').disabled ||= !steps.length
+  $('undoBtn').disabled = $('restartBtn').disabled = !ready || !steps.length || !canStep()
+  $('redoBtn').disabled = !ready || !undone.length || !canStep()
+  $('originalBtn').disabled = !ready || !steps.length || !!mode
+  $('copyBtn').disabled = !ready || (!!mode && mode !== 'crop')
+  $('pasteBtn').disabled = $('printBtn').disabled = !ready || !!mode
+  $('deleteBtn').disabled = busy || !!mode
+  $('saveBtn').disabled = !ready || !(steps.length || mode)
   // These are about one picture only.
-  for (const id of ['eyeBtn', 'drawBtn', 'pasteBtn', 'printBtn']) {
+  for (const id of ['eyeBtn', 'drawBtn', 'pasteBtn', 'printBtn', 'deleteBtn', 'infoBtn', 'previousBtn', 'nextBtn']) {
     $(id).hidden = !!many
-    $(id).disabled ||= !!many
+    if (many) $(id).disabled = true
   }
-  $('saveBtn').textContent = many ? t('Save {n} copies', { n: many.length }) : t('Save a copy')
+  setName($('saveBtn'), many ? 'Save {n} copies' : 'Save a copy', { n: many?.length })
   $('steps').hidden = !!many
-  $('undoHereBtn').disabled = !steps.length
-  $('redoHereBtn').disabled = !undone.length
   $('cancelBtn').hidden = atOnce()
-  $('applyBtn').textContent = t(atOnce() ? 'Done' : 'Apply')
-  $('tools').hidden = !!mode
+  setName($('applyBtn'), atOnce() ? 'Done' : 'Apply')
   $('mode').hidden = !mode
   for (const part of $('mode').querySelectorAll('[data-mode]')) part.hidden = !part.dataset.mode.split(' ').includes(mode)
   $('box').hidden = !box
@@ -187,11 +213,12 @@ function showTools() {
 // ---- Tools that wait for Apply ----
 
 function enter(name) {
-  if (busy || mode) return
+  if (busy || mode === name || !settle()) return
   setFull(false)
   note('')
+  setScreen(false)
   mode = name
-  if (name === 'crop') box = { x: 0, y: 0, w: width(), h: height() }
+  if (name === 'crop') setShape(0)
   if (name === 'rotate') $('angle').value = $('degrees').value = 0
   if (name === 'resize') {
     $('newWidth').value = width()
@@ -201,7 +228,7 @@ function enter(name) {
   showTools()
   showBox()
   measure()
-  const first = { rotate: 'degrees', resize: 'newWidth' }[name]
+  const first = { resize: 'newWidth' }[name]
   if (first) $(first).select()
 }
 
@@ -220,6 +247,12 @@ function leaveMode() {
 // Arabic digits work too.
 const plainNumber = (text) => Number(text.trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٫]/, '.').replace(/[−–]/, '-') || NaN)
 
+// Finishes the tool in use before something else begins. Gives false when it cannot be finished like this.
+function settle() {
+  if (mode === 'watermark' && !watermarkStep()) leaveMode()
+  return !mode || !!finish()
+}
+
 function finish() {
   if (!mode) return
   const whole = (b) => {
@@ -229,6 +262,13 @@ function finish() {
   let step = null
   if (mode === 'crop') {
     const part = whole(box)
+    if (shape) {
+      part.w = Math.min(part.w, Math.round(height() * shape))
+      part.h = Math.min(height(), Math.max(1, Math.round(part.w / shape)))
+      part.x = Math.min(part.x, width() - part.w)
+      part.y = Math.min(part.y, height() - part.h)
+      part.shape = shape
+    }
     if (part.w !== width() || part.h !== height()) step = { type: 'crop', ...part }
   } else if (mode === 'paste') {
     step = { type: 'paste', picture: $('box').picture, ...whole(box) }
@@ -252,6 +292,7 @@ function finish() {
   setFull(false)
   leaveMode()
   if (step) add(step)
+  return true
 }
 
 // Shows how the picture will stand, made smaller so that its corners stay in the window.
@@ -283,7 +324,16 @@ function smallDots(longest, source = edited ?? $('picture'), w = width(), h = he
   return pen.getImageData(0, 0, canvas.width, canvas.height)
 }
 
+// Turning and flipping are done at once. An angle that was chosen before comes first.
+function turn(step) {
+  const degrees = mode === 'rotate' ? plainNumber($('degrees').value) : 0
+  if (degrees % 360 && Math.abs(degrees) <= 360) add({ type: 'rotate', degrees })
+  add(step)
+}
+
 function autoCorrect() {
+  const wanted = mode === 'light' && sliders()
+  if (wanted && Object.values(wanted).some(Boolean)) add(lightStep(wanted))
   const tables = autoTables(smallDots(1000).data)
   if (tables) add({ type: 'light', tables, strength: 1, auto: true })
   else note('There is nothing to correct.')
@@ -345,6 +395,15 @@ function showBox() {
   $('boxSize').textContent = `${Math.round(box.w)} × ${Math.round(box.h)}`
 }
 
+// The largest frame of this shape in the middle.
+function setShape(ratio) {
+  shape = ratio
+  const w = shape ? Math.min(width(), height() * shape) : width(), h = shape ? w / shape : height()
+  box = { x: (width() - w) / 2, y: (height() - h) / 2, w, h }
+  for (const button of $('cropShapes').children) button.ariaPressed = Number(button.dataset.shape) === shape
+  showBox()
+}
+
 let drag = null
 function pointAt(e) {
   const r = $('sheet').getBoundingClientRect()
@@ -384,6 +443,11 @@ $('sheet').addEventListener('pointermove', (e) => {
     if (mode === 'paste') {
       w = Math.max(w, h * drag.ratio)
       h = w / drag.ratio
+    } else if (shape) {
+      // As large as the drag, but not over the edge.
+      w = Math.min(Math.max(w, h * shape), dx < 0 ? drag.still.x : width() - drag.still.x, (dy < 0 ? drag.still.y : height() - drag.still.y) * shape)
+      w = Math.max(1, w)
+      h = w / shape
     }
     box = { x: dx < 0 ? drag.still.x - w : drag.still.x, y: dy < 0 ? drag.still.y - h : drag.still.y, w, h }
     // A frame started at the very edge still stays inside the picture.
@@ -481,6 +545,8 @@ async function save() {
 }
 
 async function saveAndShow() {
+  if (busy || !settle()) return
+  if (!steps.length) return note('There is nothing to save yet.')
   if (many) return editAll()
   const path = await save()
   if (!path) return
@@ -491,7 +557,7 @@ async function saveAndShow() {
 
 // Asks about unsaved edits first. Gives false when the user wants to stay.
 async function mayLeave() {
-  if (busy || $('ask').open) return false
+  if (busy || isAsking()) return false
   if (mode) leaveMode()
   if (!steps.length) return true
   $('ask').returnValue = ''
@@ -511,18 +577,21 @@ window.api.onClosing(async () => { if (await mayLeave()) window.api.quit() })
 
 // ---- Buttons and keys ----
 
-$('leftBtn').addEventListener('click', () => add({ type: 'rotate', degrees: -90 }))
-$('rightBtn').addEventListener('click', () => add({ type: 'rotate', degrees: 90 }))
+$('leftBtn').addEventListener('click', () => turn({ type: 'rotate', degrees: -90 }))
+$('rightBtn').addEventListener('click', () => turn({ type: 'rotate', degrees: 90 }))
 $('angleBtn').addEventListener('click', () => enter('rotate'))
-$('sidewaysBtn').addEventListener('click', () => add({ type: 'flip', sideways: true }))
-$('upsideBtn').addEventListener('click', () => add({ type: 'flip', sideways: false }))
+$('sidewaysBtn').addEventListener('click', () => turn({ type: 'flip', sideways: true }))
+$('upsideBtn').addEventListener('click', () => turn({ type: 'flip', sideways: false }))
 $('cropBtn').addEventListener('click', () => enter('crop'))
 $('resizeBtn').addEventListener('click', () => enter('resize'))
 $('autoBtn').addEventListener('click', autoCorrect)
 $('lightBtn').addEventListener('click', () => enter('light'))
 $('eyeBtn').addEventListener('click', () => enter('redeye'))
-$('undoHereBtn').addEventListener('click', undo)
-$('redoHereBtn').addEventListener('click', redo)
+$('cropShapes').addEventListener('click', (e) => { if (e.target.dataset.shape !== undefined) setShape(Number(e.target.dataset.shape)) })
+$('restartBtn').addEventListener('click', startOver)
+$('originalBtn').addEventListener('pointerdown', () => look(true))
+$('originalBtn').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') look(true) })
+for (const event of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) $('originalBtn').addEventListener(event, () => look(false))
 for (const id of SLIDERS) {
   $(id).addEventListener('input', () => {
     if (!tryWaiting) requestAnimationFrame(tryLight)
@@ -545,14 +614,14 @@ $('keepShape').addEventListener('change', () => keepShape($('newWidth'), $('newH
 
 const inText = (e) => e.target.matches?.('input[type=text], textarea')
 document.addEventListener('paste', (e) => {
-  if ($('view').hidden || inText(e) || $('ask').open) return
+  if ($('view').hidden || inText(e) || isAsking()) return
   e.preventDefault()
   paste([...e.clipboardData.files].find((f) => f.type.startsWith('image/')))
 })
 document.addEventListener('keydown', (e) => {
   // Loading the page again would lose the edits.
   if (e.code === 'F5' || (e.ctrlKey && e.code === 'KeyR')) return e.preventDefault()
-  if ($('view').hidden || $('ask').open) return
+  if ($('view').hidden || isAsking() || looking) return
   if (mode && e.key === 'Enter' && e.target.tagName !== 'BUTTON') return finish()
   if (!e.ctrlKey || e.altKey || inText(e)) return
   // By place on the keyboard, so that they work with Arabic letters too.

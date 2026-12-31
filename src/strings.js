@@ -26,7 +26,7 @@ const ARABIC = {
   'Contrast': 'التباين',
   'Color strength': 'قوة الألوان',
   'Warmth': 'الدفء',
-  'Click on each red eye. Full size helps with small ones.': 'انقر على كل عين حمراء. الحجم الكامل يساعد مع العيون الصغيرة.',
+  'Click on each red eye. Zooming in helps with small ones.': 'انقر على كل عين حمراء. التكبير يساعد مع العيون الصغيرة.',
   'Done': 'تم',
   'There is nothing to correct.': 'لا يوجد ما يحتاج إلى تصحيح.',
   'No red eye was found here. Click on the red part.': 'لم يُعثر على عين حمراء هنا. انقر على الجزء الأحمر.',
@@ -56,7 +56,6 @@ const ARABIC = {
   'Undo': 'تراجع',
   'Redo': 'إعادة',
   'Save a copy': 'حفظ نسخة',
-  'Drag over the part to keep.': 'اسحب فوق الجزء الذي تريد إبقاءه.',
   'Drag the picture to its place, or a corner to change its size.': 'اسحب الصورة إلى مكانها، أو اسحب زاوية لتغيير حجمها.',
   'Copy this part': 'نسخ هذا الجزء',
   'Angle': 'الزاوية',
@@ -107,7 +106,7 @@ const ARABIC = {
 
   'Choose all': 'اختيار الكل',
   'Choose none': 'إلغاء الاختيار',
-  'Chosen: {n}': 'المختارة: {n}',
+  'Chosen: {n} of {total}': 'المختارة: {n} من {total}',
   'Convert or make smaller': 'تحويل أو تصغير',
   'Edit together': 'تعديل معًا',
   'Edit together: {n}': 'تعديل معًا: {n}',
@@ -146,6 +145,48 @@ const ARABIC = {
   '{before} MB before, {after} MB now': '{before} م.ب قبل التحويل، {after} م.ب الآن',
   'Show the new pictures': 'عرض الصور الجديدة',
 
+  'Back to the folder': 'رجوع إلى المجلد',
+  'Search by name': 'بحث بالاسم',
+  'Nothing was found.': 'لم يُعثر على شيء.',
+  'Sort': 'ترتيب',
+  'Name, A to Z': 'الاسم، من الألف إلى الياء',
+  'Name, Z to A': 'الاسم، من الياء إلى الألف',
+  'Newest first': 'الأحدث أولًا',
+  'Oldest first': 'الأقدم أولًا',
+  'Largest file first': 'الملف الأكبر أولًا',
+  'Smallest file first': 'الملف الأصغر أولًا',
+  'Size of the previews': 'حجم المعاينات',
+  'Small': 'صغير',
+  'Medium': 'متوسط',
+  'Large': 'كبير',
+  'Pictures: {n}': 'الصور: {n}',
+  'Zoom': 'التكبير',
+  'Zoom in': 'تكبير',
+  'Zoom out': 'تصغير',
+  'Full screen': 'ملء الشاشة',
+  'Leave full screen': 'الخروج من ملء الشاشة',
+  'Full screen did not work.': 'تعذر ملء الشاشة.',
+  'Details': 'التفاصيل',
+  'Taken': 'تاريخ التصوير',
+  'Camera': 'الكاميرا',
+  'Width × height': 'العرض × الارتفاع',
+  'File size': 'حجم الملف',
+  '{n} KB': '{n} ك.ب',
+  '{n} MB': '{n} م.ب',
+  'Last changed': 'آخر تعديل',
+  'Rotate and flip': 'تدوير وقلب',
+  'Free shape': 'شكل حر',
+  'Square': 'مربع',
+  'Start over': 'البدء من جديد',
+  'Hold to see the original': 'اضغط باستمرار لرؤية الأصل',
+  'There is nothing to save yet.': 'لا يوجد ما يُحفظ بعد.',
+  'Middle left': 'وسط اليسار',
+  'Middle right': 'وسط اليمين',
+  'Move to Recycle Bin': 'نقل إلى سلة المحذوفات',
+  'Move this picture to the Recycle Bin?': 'هل تريد نقل هذه الصورة إلى سلة المحذوفات؟',
+  'Move {n} pictures to the Recycle Bin?': 'هل تريد نقل هذه الصور ({n}) إلى سلة المحذوفات؟',
+  'Not moved to the Recycle Bin: {n}. They may be in use, or their drive has no Recycle Bin.': 'لم تُنقل إلى سلة المحذوفات: {n}. قد تكون مفتوحة في برنامج آخر، أو أن القرص بلا سلة محذوفات.',
+
   // From the app itself (src-tauri).
   'PMBasic may not open this folder.': 'لا يُسمح لـ PMBasic بفتح هذا المجلد.',
   'The folder was deleted or moved.': 'حُذف المجلد أو نُقل.',
@@ -174,6 +215,7 @@ function translatePage() {
   document.documentElement.lang = language
   document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t((el.dataset.t ||= el.textContent))
+  for (const el of document.querySelectorAll('[data-name]')) setName(el, el.dataset.name)
   for (const el of document.querySelectorAll('[data-t-placeholder]')) el.placeholder = t(el.dataset.tPlaceholder)
   for (const el of document.querySelectorAll('[data-t-aria]')) el.ariaLabel = t(el.dataset.tAria)
 }
