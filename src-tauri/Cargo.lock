@@ -2280,7 +2280,7 @@ dependencies = [
 
 [[package]]
 name = "pmbasic"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "heifer",
  "image",

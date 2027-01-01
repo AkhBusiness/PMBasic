@@ -183,6 +183,9 @@ button[data-icon][aria-pressed="true"], .switch:has(:checked) { background: var(
 .foot button[data-icon] { width: 32px; height: 32px; }
 #view .foot .group { flex: none; flex-wrap: nowrap; }
 #view .foot { gap: 4px 10px; }
+.facts { flex: none; display: grid; line-height: 17px; }
+.fact > span { min-width: 11ch; }
+.fact.empty { visibility: hidden; }
 #view .foot > button + button { margin-left: -8px; }
 .fact { flex: none; display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .fact[hidden] { display: none; }

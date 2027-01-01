@@ -22,7 +22,9 @@ function showPicture(index) {
   $('view').hidden = false
   $('name').textContent = $('name').title = name
   if (many) $('name').textContent = t('Edit together: {n}', { n: many.length })
-  $('place').textContent = t('{n} of {total}', { n: at + 1, total: here.pictures.length })
+  const total = here.pictures.length
+  $('place').textContent = t('{n} of {total}', { n: at + 1, total })
+  $('place').style.minWidth = `${t('{n} of {total}', { n: total, total }).length}ch`
   $('viewMessage').hidden = true
   $('sheet').hidden = $('picture').hidden = false
   note('')

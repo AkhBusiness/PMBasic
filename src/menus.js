@@ -77,7 +77,8 @@ function showPlaces() {
   $('where').textContent = known && mouse ? `${Math.floor(mouse.x)}, ${Math.floor(mouse.y)}` : ''
   const now = selecting?.inside ?? box
   $('partSize').textContent = now ? `${Math.round(now.w)} × ${Math.round(now.h)}` : ''
-  for (const id of ['allSize', 'where', 'partSize']) $(id).parentElement.hidden = !$(id).textContent
+  // Their room stays, so the strip beside them never moves away under the mouse.
+  for (const id of ['allSize', 'where', 'partSize']) $(id).parentElement.classList.toggle('empty', !$(id).textContent)
 }
 $('sheet').addEventListener('pointermove', (e) => { mouse = pointAt(e); showPlaces(); drawRulers() })
 $('sheet').addEventListener('pointerleave', () => { mouse = null; showPlaces(); drawRulers() })
